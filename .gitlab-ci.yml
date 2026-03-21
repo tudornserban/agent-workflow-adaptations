@@ -1,0 +1,7 @@
+stages: [check]
+
+workflow-files:
+  stage: check
+  image: alpine:latest
+  script:
+    - test -f agents/infra-agent.md

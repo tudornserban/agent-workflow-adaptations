@@ -1,0 +1,114 @@
+# Agent Sync Manifest
+# Maps base agent templates (AgentWorkflowAdaptations/agents/) to game-specific variants.
+# Paths are relative to the workspace root (Work/Separate/).
+# Set path: null for games that don't have this agent yet.
+
+agents:
+
+  # ─── Asset Production Agents ────────────────────────────────────────────────
+
+  visual-asset-agent:
+    base: AgentWorkflowAdaptations/agents/visual-asset-agent.md
+    games:
+      AscendantExpanse:
+        path: GameSeeds/AscendantExpanse/.cursor/agents/graphics-agent.md
+      ZodiacWars:
+        path: GameSeeds/ZodiacWars/.cursor/agents/graphics-agent.md
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/graphic-design-agent.md
+        notes: "shader-graphics-agent.md is a separate specialist, not a visual-asset-agent variant"
+      RationalInsanity:
+        path: null
+      SwordDistrict:
+        path: null
+
+  audio-asset-agent:
+    base: AgentWorkflowAdaptations/agents/audio-asset-agent.md
+    games:
+      AscendantExpanse:
+        path: GameSeeds/AscendantExpanse/.cursor/agents/music-and-sound-design-agent.md
+      RationalInsanity:
+        path: GameSeeds/RationalInsanity/.cursor/agents/music-and-sound-design-agent.md
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/sound-design-agent.md
+      ZodiacWars:
+        path: null
+      SwordDistrict:
+        path: null
+
+  gui-asset-agent:
+    base: AgentWorkflowAdaptations/agents/gui-asset-agent.md
+    games:
+      AscendantExpanse:
+        path: GameSeeds/AscendantExpanse/.cursor/agents/ux-ui-design-agent.md
+      ZodiacWars:
+        path: GameSeeds/ZodiacWars/.cursor/agents/ux-ui-design-agent.md
+      RationalInsanity:
+        path: GameSeeds/RationalInsanity/.cursor/agents/ux-ui-design-agent.md
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/ux-ui-design-agent.md
+      SwordDistrict:
+        path: null
+
+  animation-asset-agent:
+    base: AgentWorkflowAdaptations/agents/animation-asset-agent.md
+    games:
+      AscendantExpanse: { path: null }
+      ZodiacWars: { path: null }
+      DynamicGO: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
+  cutscene-asset-agent:
+    base: AgentWorkflowAdaptations/agents/cutscene-asset-agent.md
+    games:
+      AscendantExpanse: { path: null }
+      ZodiacWars: { path: null }
+      DynamicGO: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
+  3d-asset-agent:
+    base: AgentWorkflowAdaptations/agents/3d-asset-agent.md
+    games:
+      AscendantExpanse: { path: null }
+      ZodiacWars: { path: null }
+      DynamicGO: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
+  creative-production-coordinator:
+    base: AgentWorkflowAdaptations/agents/creative-production-coordinator.md
+    games:
+      AscendantExpanse: { path: null }
+      ZodiacWars: { path: null }
+      DynamicGO: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
+  # ─── Strategic / Workflow Agents ────────────────────────────────────────────
+
+  game-dev-strategic-agent:
+    base: AgentWorkflowAdaptations/agents/game-dev-strategic-agent.md
+    games:
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/game-dev-strategic-agent.md
+        notes: "Substantially customised — most sections are GAME-SECTION"
+      AscendantExpanse:
+        path: GameSeeds/AscendantExpanse/.cursor/agents/ae-strategic-agent.md
+      ZodiacWars: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
+  game-dev-workflow-architect:
+    base: AgentWorkflowAdaptations/agents/game-dev-workflow-architect.md
+    games:
+      ZodiacWars:
+        path: GameSeeds/ZodiacWars/.cursor/agents/game-dev-workflow-architect.md
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/game-dev-workflow-architect.md
+      RationalInsanity:
+        path: GameSeeds/RationalInsanity/.cursor/agents/game-dev-workflow-architect.md
+      AscendantExpanse:
+        path: GameSeeds/AscendantExpanse/.cursor/agents/ae-workflow-architect.md
+      SwordDistrict: { path: null }
