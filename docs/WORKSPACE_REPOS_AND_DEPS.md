@@ -13,7 +13,8 @@ Single reference for Behaviour Machine / Separate layout: where each project liv
 | `GameSeeds/ZodiacWars` | `gamedev4680743/behaviour-machine-games/zodiac-wars` |
 | `VenusWars` | `gamedev4680743/behaviour-machine-games/VenusWars` |
 | `CoreEngine` | `gamedev4680743/coreengine` |
-| `Apps/MouthPiece` | `gamedev4680743/mouthpiece` |
+| `Apps/MouthPiece` | `gamedev4680743/apps/mouthpiece` |
+| `GodotShared` | `gamedev4680743/godotshared` |
 | `AgentWorkflowAdaptations` | `gamedev4680743/agent-workflow-adaptations` |
 
 SSH remote form: `git@gitlab.com:<path>.git`  
