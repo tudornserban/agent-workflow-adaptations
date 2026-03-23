@@ -86,7 +86,7 @@ pip install pyyaml
 1. Edit the section in the base agent (`AgentWorkflowAdaptations/agents/<agent>.md`).
 2. Run `--dry-run` to preview the diff across all games.
 3. Run without flags to apply.
-4. Commit the base agent AND all updated game agents together.
+4. Commit the base agent AND all updated game agents together (or defer commits while **`GIT_ENABLED`** is `false` in `AgentWorkflowAdaptations/workflow-flags.yaml` — see `docs/GIT_WORKFLOW_POLICY.md`).
 
 ## Workflow: Adding a New Generic Section to the Base
 

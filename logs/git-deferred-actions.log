@@ -1,0 +1,3 @@
+# Append-only log of Git operations deferred while GIT_ENABLED is false.
+# One line per deferred action after this header. Format: ISO-8601 UTC | agent | cwd/repo | intended action
+2026-03-22T00:00:00Z | policy-bootstrap | AgentWorkflowAdaptations | GIT_ENABLED set false; logging policy active

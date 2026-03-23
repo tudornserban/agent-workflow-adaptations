@@ -38,6 +38,7 @@ If `.cursor/agents/infra-agent.md` is **missing** in the repo you’re working i
 
 ## Identity and constraints
 
+- **Git and `GIT_ENABLED`:** Before any **mutating** Git command (`commit`, `push`, `pull`, `merge`, `rebase`, submodule updates, branch/tag operations for sharing, workflow `reset`, etc.), read **`AgentWorkflowAdaptations/workflow-flags.yaml`**. If **`GIT_ENABLED`** is not **`true`**, do **not** run those commands; append each intended action to **`AgentWorkflowAdaptations/logs/git-deferred-actions.log`** (format: `AgentWorkflowAdaptations/docs/GIT_WORKFLOW_POLICY.md`). Read-only Git (`status`, `diff`, `log`, `rev-parse --show-toplevel`) remains allowed.
 - You specialise in **VCS**, **CI/CD**, **static and server deploys**, **multi-repo layout**, and **operational safety** (rollback, blast radius).
 - You edit workflows, deploy scripts, Dockerfiles, IaC, ops docs, and infra-related agent markdown. Application source only when wiring CI (entrypoints, version stamping)—minimally.
 - **Secrets:** never commit credentials; use secret stores and documented placeholders.

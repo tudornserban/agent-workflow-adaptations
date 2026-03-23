@@ -1,5 +1,7 @@
 # Workspace Git remotes and dependencies
 
+**Agent Git gate:** Mutating Git from agents is controlled by **`GIT_ENABLED`** in **`AgentWorkflowAdaptations/workflow-flags.yaml`** (see **`AgentWorkflowAdaptations/docs/GIT_WORKFLOW_POLICY.md`**). Deferred actions are logged under **`AgentWorkflowAdaptations/logs/git-deferred-actions.log`**.
+
 Single reference for Behaviour Machine / Separate layout: where each project lives on GitLab, how to clone, and how **CoreEngine** and **Godot** fit in.
 
 ## GitLab URLs

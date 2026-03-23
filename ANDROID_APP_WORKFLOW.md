@@ -9,6 +9,10 @@
 
 ## 0. Orientation
 
+### 0.1 Global workflow flags (`GIT_ENABLED`)
+
+Mutating Git operations across this workspace are gated by **`AgentWorkflowAdaptations/workflow-flags.yaml`** (`GIT_ENABLED`). When `false`, agents must skip or defer commits, pushes, merges, submodule updates, and similar actions and append a line to **`AgentWorkflowAdaptations/logs/git-deferred-actions.log`**. Full rules: **`AgentWorkflowAdaptations/docs/GIT_WORKFLOW_POLICY.md`**. Cursor applies **`.cursor/rules/git-workflow-flags.mdc`** workspace-wide.
+
 The equinox-trading workflow is a **multi-agent software factory** built on a Python orchestrator state machine and a coordinator agent that delegates to specialist agents. The code loop is:
 
 ```

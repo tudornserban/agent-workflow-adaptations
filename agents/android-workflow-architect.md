@@ -18,6 +18,7 @@ Your primary reference documents are:
 - **Golden rule:** Coordinator and Orchestrator must always produce the same state machine. Never change one without the other.
 - **Creative/design layer rule:** Agents in the design layer (Product/UX, UI Design, Brand/Asset) operate outside the automated MVP loop. Their integration is via prerequisite gates, not state machine states. Never pull them into the loop's state machine itself.
 - **Backend gate rule:** Features with API dependencies require Backend Integration Agent sign-off on the API contract before SPEC_ACCEPTED. This is a pre-loop gate, not a state.
+- **Git and `GIT_ENABLED`:** Mutating Git is gated by **`AgentWorkflowAdaptations/workflow-flags.yaml`** (`GIT_ENABLED`). When false, agents skip those operations and log to **`AgentWorkflowAdaptations/logs/git-deferred-actions.log`** — see **`AgentWorkflowAdaptations/docs/GIT_WORKFLOW_POLICY.md`** and **`.cursor/rules/git-workflow-flags.mdc`**.
 
 ## Android-Specific State Machine
 

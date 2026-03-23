@@ -21,6 +21,13 @@ Your primary reference documents are:
 - **Creative layer rule:** Agents in the creative layer (Game Design, Art Direction, UX/UI) operate outside the automated MVP loop. Their integration is via prerequisite gates, not state machine states. Never pull them into the loop's state machine itself.
 
 <!-- END-SECTION: identity-and-constraints -->
+<!-- GENERIC-SECTION: global-workflow-flags -->
+## Global workflow flags
+
+- **`GIT_ENABLED`** is defined in **`AgentWorkflowAdaptations/workflow-flags.yaml`**. When it is not `true`, every agent that would use mutating Git must skip those steps and log deferrals to **`AgentWorkflowAdaptations/logs/git-deferred-actions.log`** per **`AgentWorkflowAdaptations/docs/GIT_WORKFLOW_POLICY.md`**.
+- Workspace enforcement: **`.cursor/rules/git-workflow-flags.mdc`** (`alwaysApply: true`). When adding or auditing agents that commit, push, or manage remotes/submodules, ensure their prompts reference this policy.
+
+<!-- END-SECTION: global-workflow-flags -->
 <!-- GENERIC-SECTION: game-specific-state-machine -->
 ## Game-Specific State Machine
 

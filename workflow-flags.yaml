@@ -1,0 +1,5 @@
+# Global workflow flags for the Separate workspace agent system.
+# Agents that perform Git operations MUST read this file before any mutating Git step.
+#
+# GIT_ENABLED — when false, skip or defer all mutating Git operations (see docs/GIT_WORKFLOW_POLICY.md).
+GIT_ENABLED: true
