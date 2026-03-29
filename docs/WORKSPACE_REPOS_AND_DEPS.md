@@ -4,6 +4,15 @@
 
 Single reference for Behaviour Machine / Separate layout: where each project lives on GitLab, how to clone, and how **CoreEngine** and **Godot** fit in.
 
+## GitLab HTTPS vs deployment SSH
+
+| Credential | Typical `.env` vars | Used for |
+|------------|---------------------|----------|
+| **GitLab** | `GITLAB_USERNAME`, `GITLAB_PAT` | `git clone` / `git push` over **HTTPS** to `gitlab.com`. Prefer the **`tools/git-credential-gitlab-env.sh`** helper so the PAT is not stored in remote URLs. See **`tools/README.md`**. |
+| **Hetzner / production** | `SSH_KEY` (e.g. repo `game` file), `DEPLOYMENT_SERVER` | **`ssh`**, **`rsync`**, **`scp`** to the game server — **not** for GitLab. |
+
+Do not use the deployment private key as your Git identity for GitLab; keep PAT + HTTPS (or a **separate** SSH key registered in GitLab) for repository access.
+
 ## GitLab URLs
 
 | Local path (in this workspace) | GitLab project |
