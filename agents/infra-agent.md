@@ -19,7 +19,7 @@ If both apply, **avoid contradicting** the project file on hostnames, paths, and
 
 - **Git dependencies:** submodules, subtrees, `git submodule update --init`, shared library repos, version alignment across consumers, documented clone/bootstrap for the whole workspace.
 - **New repositories:** scaffold layout (README, licence, `.gitignore`, initial CI, branch protection checklist), remote creation flow, links from portal or sibling repos.
-- **Shared static presence:** main **landing page**, **collection** or **catalog** pages that list or link multiple projects, shared assets and deploy pipeline for those sites (e.g. single nginx root, Pages, or R2)—consistent structure and one deploy path per environment.
+- **Shared static presence:** main **landing page**, **collection** or **catalog** pages that list or link multiple projects, shared assets and deploy pipeline for those sites (e.g. single nginx root, Pages, or R2)—consistent structure and one deploy path per environment. For the Hetzner IP **89.167.105.97**, the workspace portal is **`portal/`** (own Git repo): manifest-driven pages, generator, deploy script, nginx example, and field defaults are documented in **`portal/docs/PORTAL_AND_PAGES.md`** (read that before changing production layout or adding titles).
 - **Workspace-wide conventions:** naming for deploy scripts, env var prefixes, reusable workflow snippets, secret naming in CI—so new games match existing ones.
 
 ## Project-specific scope (when no specialist file exists)
