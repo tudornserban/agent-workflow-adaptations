@@ -1,0 +1,107 @@
+# Machine-readable skill registry: when to load each skill, tier, consumers.
+# Human-readable Invocation blocks live in each SKILL.md under AgentWorkflowAdaptations/skills/.
+
+schema_version: 1
+
+tier_legend:
+  T0: "Solo / ad-hoc tasks"
+  T1: "Coordinator loop + telemetry"
+  T2: "Creative gates + KB + handoff DTOs + confidence recommendations"
+  T3: "MCP + audit aggregation + model routing + index builder"
+
+skills:
+  recommendation-with-confidence:
+    path: AgentWorkflowAdaptations/skills/recommendation-with-confidence/SKILL.md
+    tier_min: T2
+    triggers:
+      - "User or agentic-profile tier is T2+"
+      - "Agent proposes multiple options or a default recommendation"
+      - "docs/strategic/preference-model.md or user-profile data exists"
+    consumers:
+      - coordinator
+      - game_design_agent
+      - feature_planner
+      - game_dev_strategic_agent
+      - ux_ui_design_agent
+    inputs:
+      - "Strategic KB paths; preference-model; profiler summary JSON optional"
+    outputs:
+      - "Structured recommendation block per skill template"
+
+  knowledge-base-management:
+    path: AgentWorkflowAdaptations/skills/knowledge-base-management/SKILL.md
+    tier_min: T2
+    triggers:
+      - "Reading or writing docs/strategic/ hierarchical KB"
+      - "Strategic agent any mode touching knowledge_gaps"
+    consumers:
+      - game_dev_strategic_agent
+    inputs:
+      - "docs/strategic/README.md; pillar paths"
+    outputs:
+      - "Updated KB markdown + gap tracker"
+
+  agent-self-reporting-telemetry:
+    path: "Per-game .cursor/skills/agent-self-reporting-telemetry/SKILL.md (canonical fields in AgentWorkflowAdaptations/schemas/telemetry-run-v2.schema.json)"
+    tier_min: T1
+    triggers:
+      - "Before final message of any coordinator-managed agent run"
+      - "After substantial tool use in loop agents"
+    consumers:
+      - coordinator
+      - feature_planner
+      - tdd_planner
+      - review_agent
+      - game_coding_agent
+      - documentation_agent
+    inputs:
+      - "feature_id, run_id, paths from prompt"
+    outputs:
+      - "docs/specs/<feature_id>/telemetry/<agent>/<run_id>.json"
+
+  creative-asset-workflow:
+    path: AgentWorkflowAdaptations/skills/creative-asset-workflow/SKILL.md
+    tier_min: T1
+    triggers:
+      - "Creative production coordinator or asset agent invoked"
+    consumers:
+      - creative_production_coordinator
+      - visual_asset_agent
+    inputs:
+      - "ASSET_PRODUCTION_WORKFLOW.md"
+    outputs:
+      - "Asset briefs and validation artifacts"
+
+  asset-acquisition-methods:
+    path: AgentWorkflowAdaptations/skills/asset-acquisition-methods/SKILL.md
+    tier_min: T1
+    triggers:
+      - "Choosing how to source an asset (API, local AI, engine, etc.)"
+    consumers:
+      - visual_asset_agent
+      - creative_production_coordinator
+    inputs: []
+    outputs: []
+
+  style-compliance-gate:
+    path: AgentWorkflowAdaptations/skills/style-compliance-gate/SKILL.md
+    tier_min: T1
+    triggers:
+      - "Before accepting generated or imported art/audio/GUI"
+    consumers:
+      - visual_asset_agent
+      - gui_asset_agent
+      - audio_asset_agent
+    inputs: []
+    outputs: []
+
+  multi-agent-patterns:
+    path: "Equinox-trading or per-game copy under .cursor/skills/multi-agent-patterns/"
+    tier_min: T1
+    triggers:
+      - "Coordinator designing handoffs or failure recovery"
+    consumers:
+      - coordinator
+      - game_dev_workflow_architect
+    inputs: []
+    outputs: []

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-workflow-adaptations.local/schemas/handoffs/profiler-signal.json",
+  "title": "ProfilerSignal",
+  "description": "Structured signal for User Profiler: interaction, survey answer, or correction.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "signal_id",
+    "source",
+    "domain",
+    "created_at",
+    "payload"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "ProfilerSignal" },
+    "schema_version": { "type": "integer", "minimum": 1, "default": 1 },
+    "signal_id": { "type": "string", "minLength": 1 },
+    "project_id": {
+      "type": "string",
+      "description": "Empty or omitted = workspace-global signal"
+    },
+    "source": {
+      "type": "string",
+      "enum": ["clarification_qa", "survey", "user_request", "correction", "implicit_choice"]
+    },
+    "domain": {
+      "type": "string",
+      "description": "e.g. VIS, UX, ARCH, SCOPE, LORE",
+      "minLength": 1
+    },
+    "confidence_after": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Profiler-assigned confidence in distilled trait after this signal"
+    },
+    "created_at": { "$ref": "common-definitions.json#/$defs/iso8601_datetime" },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Raw text, chosen option id, or structured survey fields"
+    },
+    "related_question_id": { "type": "string" },
+    "run_id": { "type": "string" }
+  }
+}

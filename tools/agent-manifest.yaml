@@ -100,6 +100,16 @@ agents:
       RationalInsanity: { path: null }
       SwordDistrict: { path: null }
 
+  user-profiler-agent:
+    base: AgentWorkflowAdaptations/agents/user-profiler-agent.md
+    games:
+      DynamicGO:
+        path: GameSeeds/DynamicGO/.cursor/agents/user-profiler-agent.md
+      AscendantExpanse: { path: null }
+      ZodiacWars: { path: null }
+      RationalInsanity: { path: null }
+      SwordDistrict: { path: null }
+
   game-dev-workflow-architect:
     base: AgentWorkflowAdaptations/agents/game-dev-workflow-architect.md
     games:

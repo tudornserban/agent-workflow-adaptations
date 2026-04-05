@@ -4,6 +4,11 @@
 
 Single reference for Behaviour Machine / Separate layout: where each project lives on GitLab, how to clone, and how **CoreEngine** and **Godot** fit in.
 
+## Agentic MCP (Cursor)
+
+- **Server:** [`mcp/workspace_agent_mcp/server.py`](../mcp/workspace_agent_mcp/server.py) — KB search/get, handoff validation, audit append, profiler tools.
+- **Setup:** [`mcp/workspace_agent_mcp/README.md`](../mcp/workspace_agent_mcp/README.md) — Python 3.10+, `SEPARATE_WORKSPACE_ROOT`, Cursor JSON snippet.
+
 ## GitLab HTTPS vs deployment SSH
 
 | Credential | Typical `.env` vars | Used for |

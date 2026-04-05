@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-04-05T08:59:51Z",
+  "workspace_root": "Separate",
+  "telemetry_files_scanned": 13,
+  "runs_ingested": 12,
+  "per_agent": {
+    "unknown": {
+      "run_count": 12,
+      "status_counts": {
+        "unknown": 12
+      },
+      "duration_seconds_sum": 0.0,
+      "wrong_assumptions_sum": 0,
+      "estimated_cost_usd_sum": null,
+      "schema_versions_seen": [
+        1
+      ]
+    }
+  },
+  "run_source_paths": [
+    "Apps/MouthPiece/docs/telemetry/performance-agent/2026-03-17_audio_pipeline_perf.json",
+    "Apps/MouthPiece/docs/telemetry/security-agent/2026-03-17_audio_capture_security.json",
+    "Apps/MouthPiece/docs/telemetry/security-agent/2026-03-17_image_picker_security.json",
+    "Apps/MouthPiece/docs/telemetry/ui-design-agent/2026-03-17_ui_screens_epic2.json",
+    "Apps/MouthPiece/docs/specs/feat_audio_capture_live/telemetry/android-coding-agent/2026-03-17_implementation.json",
+    "Apps/MouthPiece/docs/specs/feat_audio_capture_live/telemetry/feature-planner/2026-03-17_spec.json",
+    "Apps/MouthPiece/docs/specs/feat_audio_capture_live/telemetry/review-agent/2026-03-17_gate2.json",
+    "Apps/MouthPiece/docs/specs/feat_image_picker/telemetry/android-coding-agent/2026-03-17_gate2_fix.json",
+    "Apps/MouthPiece/docs/specs/feat_image_picker/telemetry/android-coding-agent/2026-03-17_implementation.json",
+    "Apps/MouthPiece/docs/specs/feat_image_picker/telemetry/feature-planner/2026-03-17_spec.json",
+    "Apps/MouthPiece/docs/specs/feat_image_picker/telemetry/review-agent/2026-03-17_gate2.json",
+    "Apps/MouthPiece/docs/specs/feat_image_picker/telemetry/review-agent/2026-03-17_gate2_attempt2.json"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "currency": "USD",
+  "comment": "Estimated USD per 1M tokens. Not legal billing data. Update when pricing changes.",
+  "models": {
+    "default": { "input_per_million": 3.0, "output_per_million": 15.0 },
+    "claude-sonnet-medium": { "input_per_million": 3.0, "output_per_million": 15.0 },
+    "fast": { "input_per_million": 0.5, "output_per_million": 2.0 }
+  }
+}

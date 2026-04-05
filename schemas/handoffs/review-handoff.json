@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-workflow-adaptations.local/schemas/handoffs/review-handoff.json",
+  "title": "ReviewHandoff",
+  "description": "Review Agent → Coordinator: gate verdict and file pointers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "feature_id",
+    "gate",
+    "verdict",
+    "from_agent",
+    "to_agent",
+    "created_at",
+    "pointers"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "ReviewHandoff" },
+    "schema_version": { "type": "integer", "minimum": 1, "default": 1 },
+    "feature_id": { "type": "string", "minLength": 1 },
+    "gate": {
+      "type": "string",
+      "enum": ["tests", "code"]
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["pass", "fail", "conditional"]
+    },
+    "summary": { "type": "string", "maxLength": 4000 },
+    "from_agent": { "type": "string" },
+    "to_agent": { "type": "string" },
+    "created_at": { "$ref": "common-definitions.json#/$defs/iso8601_datetime" },
+    "pointers": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "review_notes_path": { "$ref": "common-definitions.json#/$defs/path_ref" },
+        "artifact_paths": {
+          "type": "array",
+          "items": { "$ref": "common-definitions.json#/$defs/path_ref" }
+        }
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Required when verdict is conditional"
+    },
+    "run_id": { "type": "string" }
+  }
+}

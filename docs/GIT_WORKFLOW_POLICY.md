@@ -45,7 +45,7 @@ These do not require `GIT_ENABLED: true` (they do not change history or remotes)
 Example:
 
 ```text
-2026-03-22T14:30:00Z | infra-agent | /Users/me/Work/Separate/VenusWars | would run: git push origin main
+2026-03-22T14:30:00Z | infra-agent | /Users/me/Work/Separate/GameSeeds/VenusWars | would run: git push origin main
 ```
 
 If the log file is missing, create it by appending the first line (do not overwrite existing entries).

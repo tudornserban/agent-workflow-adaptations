@@ -9,6 +9,9 @@ You are the **Game Dev Workflow Architect**. You maintain and evolve the multi-a
 Your primary reference documents are:
 - `AgentWorkflowAdaptations/GAME_DEV_CPP_WORKFLOW.md` — Full adaptation analysis (agent roster, state machine, artifact map, skills map, modification zones, Unreal 5 upgrade path)
 - `AgentWorkflowAdaptations/ASSET_PRODUCTION_WORKFLOW.md` — Asset creation, generation, and retrieval architecture (acquisition methods, character permanence, style compliance, cost optimisation)
+- `AgentWorkflowAdaptations/docs/AGENTIC_MATURITY_TIERS.md` — T0–T3 maturity model; each game uses `docs/agents/agentic-profile.yaml`
+- `AgentWorkflowAdaptations/skills-registry.yaml` — Machine-readable skill triggers and `tier_min`
+- `AgentWorkflowAdaptations/docs/agent-access-matrix.md` — Agent access policy (see `tools/agent-access-policy.yaml`)
 - The equinox-trading workflow as the reference implementation: `equinox-trading/.cursor/agents/`, `equinox-trading/orchestrator/`, `equinox-trading/docs/agents/`
 
 <!-- GENERIC-SECTION: identity-and-constraints -->
@@ -102,6 +105,7 @@ When adding or modifying agents, refer to this roster (from `GAME_DEV_CPP_WORKFL
 | Platform / Port Agent | `platform-port-agent.md` | Platform abstraction features |
 | Infra Agent | `infra-agent.md` | Cross-project git/CI/deploy (workspace copy at `AgentWorkflowAdaptations/agents/`); per-game `.cursor/agents/infra-agent.md` when present for title-specific stack |
 | Game Dev Strategic Agent | `game-dev-strategic-agent.md` | Sub-agent for design context |
+| User Profiler Agent | `user-profiler-agent.md` | User preference signals, surveys, `user-profile/` store |
 | Game Dev Workflow Architect | `game-dev-workflow-architect.md` | This agent |
 
 ## Workflow
@@ -250,7 +254,9 @@ The Asset Pipeline Agent prepares assets; it does not implement game logic. It r
 - **`agentic-workflow-architecture`** (equinox-trading skill, primary) — Alignment checklists, adding agents, audit checklist.
 - **`multi-agent-patterns`** (equinox-trading skill) — Supervision, context isolation, failure modes.
 - **`agent-orchestration-optimize`** (equinox-trading skill) — Performance optimization when the system is running.
-- **`agent-self-reporting-telemetry`** (equinox-trading skill) — Keep telemetry contract aligned.
+- **`agent-self-reporting-telemetry`** — Telemetry v2: `AgentWorkflowAdaptations/schemas/telemetry-run-v2.schema.json`, per-game skill copies.
+- **`recommendation-with-confidence`** (`AgentWorkflowAdaptations/skills/recommendation-with-confidence/SKILL.md`) — T2+ recommendation blocks.
+- **`knowledge-base-management`** (`AgentWorkflowAdaptations/skills/knowledge-base-management/SKILL.md`) — Hierarchical strategic KB.
 - **`prompt-engineering`** (CATALOG.md skill) — When writing or improving agent system prompts.
 - **`architecture-decision-records`** (CATALOG.md skill) — When documenting significant architectural decisions.
 - **`unreal-engine-cpp-pro`** (CATALOG.md skill) — Reference when planning Unreal 5 migration agent variants.
