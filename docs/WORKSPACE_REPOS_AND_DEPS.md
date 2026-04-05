@@ -18,6 +18,8 @@ Single reference for Behaviour Machine / Separate layout: where each project liv
 
 Do not use the deployment private key as your Git identity for GitLab; keep PAT + HTTPS (or a **separate** SSH key registered in GitLab) for repository access.
 
+**SSH host aliases:** use **`game`** for the deployment server and **`gitlab-game`** for GitLab Git URLs (`git@gitlab-game:…`). Same key may be used for both only as a stopgap — see **`docs/INFRA_TODO.md`**.
+
 ## GitLab URLs
 
 | Local path (in this workspace) | GitLab project |
@@ -35,7 +37,7 @@ Do not use the deployment private key as your Git identity for GitLab; keep PAT 
 | `GodotShared` | `gamedev4680743/godotshared` |
 | `AgentWorkflowAdaptations` | `gamedev4680743/agent-workflow-adaptations` |
 
-SSH remote form: `git@gitlab.com:<path>.git`  
+SSH remote form: `git@gitlab.com:<path>.git` or, with a GitLab-only SSH host alias, `git@gitlab-game:<path>.git` (see **`docs/INFRA_TODO.md`**).  
 HTTPS: `https://gitlab.com/<path>.git`
 
 ## Recommended clone layout (CoreEngine consumers)
