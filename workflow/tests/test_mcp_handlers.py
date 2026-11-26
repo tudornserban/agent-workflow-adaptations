@@ -29,7 +29,11 @@ class TestMcpHandlers(unittest.TestCase):
             "schema_version: 2\nproject_id: nokb\nproject_name: NoKb\nproject_type: game\nknowledge_index:\n  enabled: false\n",
             encoding="utf-8",
         )
-        handlers = WorkspaceAgentHandlers(workspace_root=ws, workflow_root=WORKFLOW_ROOT)
+        handlers = WorkspaceAgentHandlers(
+            workspace_root=ws,
+            workflow_root=WORKFLOW_ROOT,
+            audit_log_path=ws / "audit-events.jsonl",
+        )
         return ws, handlers
 
     def test_read_and_write_workflow_tools_and_role_gating(self) -> None:

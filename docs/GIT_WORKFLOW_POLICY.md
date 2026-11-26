@@ -1,55 +1,29 @@
-# Git workflow policy (`GIT_ENABLED`)
+# Git Workflow Policy (`GIT_ENABLED` & Feature-Branch MR/PR)
 
-## Source of truth
+## 1. Fail-Safe `GIT_ENABLED` Kill-Switch
 
-Canonical flag: **`AgentWorkflowAdaptations/workflow-flags.yaml`** — key **`GIT_ENABLED`** (`true` | `false`).
-
-As of workspace policy, **`GIT_ENABLED` is `false`** until explicitly set back to `true` in that file.
-
-## Who must comply
-
-Any agent or automation that would run **mutating** Git operations, including but not limited to:
-
-- `git commit`, `git add` / `git rm` as part of a commit flow, `git merge`, `git rebase`, `git cherry-pick`
-- `git push`, `git pull` (or `fetch` when followed by merge/rebase into a branch)
-- `git branch` / `git tag` when creating or deleting refs intended for sharing
-- `git submodule` init/update, `git reset` (mixed/hard) that changes HEAD or index for VCS workflow
-- `git stash push` / `git stash pop` when used to support commit/push flows
-
-**Infra Agent** (adaptation and per-project copies), **Coding agents** that include a commit step, **Documentation Agent** when it would stage/commit, and **Coordinators** that instruct commit/push must all respect this flag.
-
-## When `GIT_ENABLED` is `false`
-
-1. **Do not** execute mutating Git commands.
-2. **Do** continue with local file edits, builds, tests, and documentation updates unless another policy forbids them.
-3. **Log** each skipped or deferred action (see below).
-4. Optionally tell the human what would have been run so they can run it manually after re-enabling Git.
-
-## Read-only Git (allowed without `GIT_ENABLED`)
-
-These do not require `GIT_ENABLED: true` (they do not change history or remotes):
-
-- `git status`, `git diff`, `git log`, `git show`
-- `git rev-parse --show-toplevel` and similar discovery
-
-## Deferred-action log
-
-**Path:** `AgentWorkflowAdaptations/logs/git-deferred-actions.log` (append-only).
-
-**Line format (one action per line):**
+Mutating Git operations (`commit`, `push`, `merge`, `rebase`, `tag`, `reset`, `submodule update`) are gated by **strict fail-safe AND semantics** across three layers:
 
 ```text
-<ISO-8601 UTC> | <agent or role> | <repo path or cwd> | <intended command or short description>
+effective_GIT_ENABLED =
+    env(AGENT_WORKFLOW_GIT_ENABLED)          # false|0|no|off disables without dirtying tracked files
+AND AgentWorkflowAdaptations/workflow-flags.yaml : GIT_ENABLED
+AND <repo>/workflow/project.yaml : flags.GIT_ENABLED
 ```
 
-Example:
+- **Read-only Git** (`git status`, `git diff`, `git log`, `git show`, `git rev-parse`) is always allowed.
+- **When `effective_GIT_ENABLED` is `false`:**
+  1. Skip the mutating Git command.
+  2. Continue local file edits, builds, tests, and docs.
+  3. Append a deferral line to `<repo>/workflow/logs/git-deferred-actions.log`:
+     `<ISO-8601 UTC> | <role> | <repo_path> | <intended command>`
+  4. Mirror to `AgentWorkflowAdaptations/logs/git-deferred-actions.log` **only** in non-submodule umbrella layouts (never dirty a submodule checkout).
 
-```text
-2026-03-22T14:30:00Z | infra-agent | /Users/me/Work/Separate/GameSeeds/VenusWars | would run: git push origin main
-```
+## 2. Feature-Branch & MR/PR Delivery (`workflow/tools/git_mr.py`)
 
-If the log file is missing, create it by appending the first line (do not overwrite existing entries).
-
-## Re-enabling Git
-
-Set `GIT_ENABLED: true` in `workflow-flags.yaml`, then run any logged actions the human still needs (the log is advisory; it is not auto-replayed).
+- Direct commits or pushes to `target_branch` (`main`) are forbidden when `git.require_feature_branch: true`.
+- Supported `git.mr_mode` options in `workflow/project.yaml`:
+  - `gitlab_push_options` — `git push -u <remote> <branch> -o merge_request.create -o merge_request.target=<target> -o merge_request.title=...`
+  - `gh_cli` — `git push -u <remote> <branch>` followed by `gh pr create --base <target> --head <branch> ...`
+  - `manual` — pushes the feature branch only.
+- Check readiness anytime via `python3 scripts/workflow.py git-mr check` or preview with `git-mr push-mr --title "..." --dry-run`.

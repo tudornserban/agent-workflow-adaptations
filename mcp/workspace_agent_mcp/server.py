@@ -28,10 +28,15 @@ _TRANSITION_ROLES = frozenset({"coordinator"})
 class WorkspaceAgentHandlers:
     """Pure, stdlib-testable V2 MCP tool handlers with strict path containment and role gating."""
 
-    def __init__(self, workspace_root: Path, workflow_root: Path | None = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Path,
+        workflow_root: Path | None = None,
+        audit_log_path: Path | None = None,
+    ) -> None:
         self.workspace_root = workspace_root.resolve()
         self.workflow_root = (workflow_root or _REPO_ROOT).resolve()
-        self.audit_log = self.workflow_root / "logs" / "agent-audit" / "events.jsonl"
+        self.audit_log = (audit_log_path or (self.workflow_root / "logs" / "agent-audit" / "events.jsonl")).resolve()
 
     def _safe_under_workspace(self, rel_path: str) -> Path | None:
         cleaned = rel_path.strip().lstrip("/")
