@@ -89,7 +89,8 @@ def _check_github_api(repo_slug: str, branch: str, pinned: str, watched_paths: l
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    commit_data = _http_get_json(f"https://api.github.com/repos/{repo_slug}/commits/{branch}", headers)
+    enc_branch = urllib.parse.quote(branch, safe="")
+    commit_data = _http_get_json(f"https://api.github.com/repos/{repo_slug}/commits/{enc_branch}", headers)
     latest = str(commit_data["sha"])
     if not pinned or pinned == latest:
         return latest, []
@@ -105,7 +106,10 @@ def _check_gitlab_api(project_path: str, branch: str, pinned: str, watched_paths
     if token:
         headers["PRIVATE-TOKEN"] = token
     encoded = urllib.parse.quote(project_path, safe="")
-    branch_data = _http_get_json(f"https://gitlab.com/api/v4/projects/{encoded}/repository/branches/{branch}", headers)
+    enc_branch = urllib.parse.quote(branch, safe="")
+    branch_data = _http_get_json(
+        f"https://gitlab.com/api/v4/projects/{encoded}/repository/branches/{enc_branch}", headers
+    )
     latest = str(branch_data["commit"]["id"])
     if not pinned or pinned == latest:
         return latest, []

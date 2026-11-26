@@ -87,7 +87,7 @@ class WorkspaceAgentHandlers:
         try:
             st = state_machine.get_status(repo, feature_id, config=cfg)
             return json.dumps(st, indent=2)
-        except FileNotFoundError as exc:
+        except (FileNotFoundError, ValueError) as exc:
             return json.dumps({"error": str(exc)})
 
     def handoff_validate(self, json_payload: str, project_relative: str = "") -> str:

@@ -161,11 +161,12 @@ def push_mr(
     if not chk["ok"]:
         return {"ok": False, "deferred": False, "errors": chk["errors"], "planned_commands": []}
 
+    mr_on_push = bool((cfg.get("flags") or {}).get("GIT_MR_ON_PUSH", True))
     cmds = _build_push_commands(
         remote=chk["remote"],
         branch=chk["branch"],
         target_branch=chk["target_branch"],
-        mr_mode=chk["mr_mode"],
+        mr_mode=chk["mr_mode"] if mr_on_push else "manual",
         title=title,
         description=description,
     )

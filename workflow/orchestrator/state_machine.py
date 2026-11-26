@@ -45,9 +45,31 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _validate_feature_id(feature_id: str) -> str:
+    if (
+        not isinstance(feature_id, str)
+        or not feature_id.strip()
+        or feature_id != feature_id.strip()
+        or "/" in feature_id
+        or "\\" in feature_id
+        or ".." in feature_id
+        or feature_id in (".", "..")
+        or any(ord(ch) < 32 for ch in feature_id)
+    ):
+        raise ValueError(f"Invalid feature_id (must be a single safe path segment): {feature_id!r}")
+    return feature_id
+
+
 def _state_path(repo_root: Path, feature_id: str, config: dict[str, Any]) -> Path:
+    fid = _validate_feature_id(feature_id)
     specs_dir = str(config.get("specs_dir", "specs"))
-    return repo_root / specs_dir / feature_id / "state.json"
+    repo_res = repo_root.resolve()
+    target = (repo_res / specs_dir / fid / "state.json").resolve()
+    try:
+        target.relative_to(repo_res)
+    except ValueError as exc:
+        raise ValueError(f"Resolved state path escapes repository root: {target}") from exc
+    return target
 
 
 def _append_event(repo_root: Path, event: dict[str, Any]) -> None:
@@ -57,10 +79,17 @@ def _append_event(repo_root: Path, event: dict[str, Any]) -> None:
         fh.write(json.dumps(event, ensure_ascii=False) + "\n")
 
 
+def _norm_prefix_ci(raw: str) -> str:
+    norm = posixpath.normpath(raw.strip().replace("\\", "/"))
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.rstrip("/").lower()
+
+
 def _matches_prefix_ci(path_str: str, prefix: str) -> bool:
-    p_norm = posixpath.normpath(prefix.replace("\\", "/")).lstrip("./").rstrip("/").lower()
-    target = posixpath.normpath(path_str.replace("\\", "/")).lstrip("./").rstrip("/").lower()
-    if not p_norm:
+    p_norm = _norm_prefix_ci(prefix)
+    target = _norm_prefix_ci(path_str)
+    if not p_norm or p_norm == ".":
         return False
     return target == p_norm or target.startswith(p_norm + "/")
 
@@ -234,16 +263,30 @@ def advance_feature(
         raise ValueError(f"Cannot advance from terminal or invalid state {cur!r}")
 
     payload = _validate_handoff_if_present(handoff_path, cfg)
-    if payload and payload.get("handoff_schema") == "TaskHandoff":
-        write_paths = (payload.get("scope") or {}).get("allowed_write_paths") or []
-        hc_paths = list(cfg.get("high_confirmation_paths") or [])
-        for wp in write_paths:
-            if any(_matches_prefix_ci(wp, hc) for hc in hc_paths):
-                state_doc["high_confirmation_zone"] = True
-                break
-    if payload and payload.get("handoff_schema") == "ReviewHandoff":
-        if payload.get("verdict") != "pass":
-            raise ValueError("Cannot advance from REVIEWING unless ReviewHandoff.verdict == 'pass'")
+    if payload is not None:
+        if payload.get("feature_id") != feature_id:
+            raise ValueError(
+                f"Handoff feature_id {payload.get('feature_id')!r} does not match target feature_id {feature_id!r}"
+            )
+        if payload.get("handoff_schema") == "TaskHandoff":
+            write_paths = (payload.get("scope") or {}).get("allowed_write_paths") or []
+            hc_paths = list(cfg.get("high_confirmation_paths") or [])
+            for wp in write_paths:
+                if any(_matches_prefix_ci(wp, hc) for hc in hc_paths):
+                    state_doc["high_confirmation_zone"] = True
+                    break
+        elif payload.get("handoff_schema") == "ResultHandoff":
+            if payload.get("status") != "success":
+                raise ValueError(
+                    f"Cannot advance with ResultHandoff.status={payload.get('status')!r}; use 'fail' instead"
+                )
+        elif payload.get("handoff_schema") == "ReviewHandoff":
+            if payload.get("verdict") != "pass":
+                raise ValueError("Cannot advance from REVIEWING unless ReviewHandoff.verdict == 'pass'")
+        elif "telemetry_schema_version" in payload:
+            state_doc["wrong_assumptions_total"] = int(state_doc.get("wrong_assumptions_total", 0)) + int(
+                payload.get("wrong_assumptions_count", 0)
+            )
 
     nxt = ADVANCE_TRANSITIONS[cur]
     now = _utc_now()
@@ -279,14 +322,29 @@ def fail_feature(
     feature_id: str,
     reason: str,
     handoff_path: Path | None = None,
+    wrong_assumptions: int = 0,
     config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo)
     state_doc = _load_state(repo, feature_id, cfg)
-    _validate_handoff_if_present(handoff_path, cfg)
+    payload = _validate_handoff_if_present(handoff_path, cfg)
+    if payload is not None and payload.get("feature_id") != feature_id:
+        raise ValueError(
+            f"Handoff feature_id {payload.get('feature_id')!r} does not match target feature_id {feature_id!r}"
+        )
 
     cur = state_doc["state"]
+    if cur == "FEATURE_READY":
+        raise ValueError("Cannot fail a feature that is already in terminal state 'FEATURE_READY'")
+
+    if wrong_assumptions > 0:
+        state_doc["wrong_assumptions_total"] = int(state_doc.get("wrong_assumptions_total", 0)) + int(wrong_assumptions)
+    if payload and "telemetry_schema_version" in payload:
+        state_doc["wrong_assumptions_total"] = int(state_doc.get("wrong_assumptions_total", 0)) + int(
+            payload.get("wrong_assumptions_count", 0)
+        )
+
     flags = cfg.get("flags") or {}
     max_debug = int(flags.get("MAX_DEBUG_RETRIES", 3))
     max_review = int(flags.get("MAX_REVIEW_RETRIES", 2))

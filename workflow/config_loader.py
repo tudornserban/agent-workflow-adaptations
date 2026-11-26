@@ -456,9 +456,16 @@ def load_project_config(
     for k, v in project_flags_input.items():
         merged_flags[k] = v
 
-    # Preserve individual GIT_ENABLED layers for strict AND evaluation
-    global_git_enabled = bool(global_flags.get("GIT_ENABLED", True))
-    project_git_enabled = bool(project_flags_input.get("GIT_ENABLED", True))
+    # Preserve individual GIT_ENABLED layers for strict fail-closed AND evaluation
+    def _strict_git_bool(val: Any) -> bool:
+        if isinstance(val, bool):
+            return val
+        if isinstance(val, str):
+            return val.strip().lower() == "true"
+        return False
+
+    global_git_enabled = _strict_git_bool(global_flags.get("GIT_ENABLED", True))
+    project_git_enabled = _strict_git_bool(project_flags_input.get("GIT_ENABLED", True))
     merged_flags["GIT_ENABLED"] = global_git_enabled and project_git_enabled
 
     # Protected write prefixes: always union global + preset + project

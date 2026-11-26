@@ -43,6 +43,29 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
         thresh = raw["preference_memory"].get("auto_resolve_confidence_threshold")
         if thresh is not None and (not isinstance(thresh, (int, float)) or not (0.0 <= float(thresh) <= 1.0)):
             errors.append("preference_memory.auto_resolve_confidence_threshold must be between 0.0 and 1.0")
+    if "flags" in raw:
+        if not isinstance(raw["flags"], dict):
+            errors.append("flags must be a mapping")
+        else:
+            bool_flags = {
+                "GIT_ENABLED",
+                "GIT_REQUIRE_FEATURE_BRANCH",
+                "GIT_MR_ON_PUSH",
+                "GIT_CHAIN_BRANCH_ALLOWED",
+                "AUTO_ESCALATE_MODEL_TIER",
+                "STRICT_HANDOFF_VALIDATION",
+                "STRICT_ACCESS_CAN_WRITE",
+            }
+            int_flags = {"MAX_DEBUG_RETRIES", "MAX_REVIEW_RETRIES"}
+            for k, v in raw["flags"].items():
+                if k in bool_flags and not isinstance(v, bool):
+                    errors.append(f"flags.{k} must be a boolean, got {type(v).__name__}")
+                elif k in int_flags and (isinstance(v, bool) or not isinstance(v, int) or v < 0):
+                    errors.append(f"flags.{k} must be an integer >= 0")
+                elif k == "GIT_TARGET_BRANCH" and (not isinstance(v, str) or not v.strip()):
+                    errors.append("flags.GIT_TARGET_BRANCH must be a non-empty string")
+                elif k not in bool_flags and k not in int_flags and k != "GIT_TARGET_BRANCH":
+                    errors.append(f"unknown flag in flags: {k}")
     return errors
 
 
@@ -51,7 +74,19 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
     errors: list[str] = []
     warnings: list[str] = []
 
-    cfg = load_project_config(repo, workflow_root=workflow_root)
+    try:
+        cfg = load_project_config(repo, workflow_root=workflow_root)
+    except (ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
+        return {
+            "ok": False,
+            "project_id": repo.name.lower(),
+            "project_type": None,
+            "workflow_root": str(workflow_root) if workflow_root else None,
+            "knowledge_index_enabled": False,
+            "module_workflow_enabled": False,
+            "errors": [str(exc)],
+            "warnings": [],
+        }
     proj_path_str = (cfg.get("_meta") or {}).get("project_config_path")
     if not proj_path_str:
         errors.append("No workflow/project.yaml (or workflow/project.json / workflow.yaml) found")

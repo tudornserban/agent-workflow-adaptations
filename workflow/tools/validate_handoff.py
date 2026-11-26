@@ -72,8 +72,10 @@ def normalize_repo_path(raw: str) -> tuple[str | None, str | None]:
     """Validate and normalize a repo-relative path; return (normalized, error)."""
     if not isinstance(raw, str) or not raw.strip():
         return None, "path must be a non-empty string"
-    if raw.startswith("/") or raw.startswith("\\") or re.match(r"^[A-Za-z]:[\\/]", raw):
-        return None, f"absolute path forbidden: {raw!r}"
+    if raw != raw.strip() or any(ord(ch) < 32 for ch in raw):
+        return None, f"leading/trailing whitespace or control chars forbidden: {raw!r}"
+    if raw.startswith("/") or raw.startswith("\\") or re.match(r"^[A-Za-z]:", raw):
+        return None, f"absolute or drive-prefixed path forbidden: {raw!r}"
     unified = raw.replace("\\", "/")
     parts = [p for p in unified.split("/") if p != ""]
     if any(p == ".." for p in parts):
@@ -84,10 +86,17 @@ def normalize_repo_path(raw: str) -> tuple[str | None, str | None]:
     return norm, None
 
 
+def _norm_prefix_ci(raw: str) -> str:
+    norm = posixpath.normpath(raw.strip().replace("\\", "/"))
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm.rstrip("/").lower()
+
+
 def _matches_prefix_ci(norm_path: str, prefix: str) -> bool:
-    p_norm = posixpath.normpath(prefix.replace("\\", "/")).lstrip("./").rstrip("/").lower()
-    target = norm_path.lstrip("./").rstrip("/").lower()
-    if not p_norm:
+    p_norm = _norm_prefix_ci(prefix)
+    target = _norm_prefix_ci(norm_path)
+    if not p_norm or p_norm == ".":
         return False
     return target == p_norm or target.startswith(p_norm + "/")
 

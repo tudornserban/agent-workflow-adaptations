@@ -49,6 +49,14 @@ class TestMcpHandlers(unittest.TestCase):
         )
         self.assertFalse(denied["ok"])
 
+        # Path traversal feature_id rejected on workflow_transition and workflow_status
+        trav = json.loads(
+            h.workflow_transition("coordinator", "GameSeeds/DemoGame", "init", "../../../../escaped_dir")
+        )
+        self.assertFalse(trav["ok"])
+        trav_st = json.loads(h.workflow_status("GameSeeds/DemoGame", "../../../../escaped_dir"))
+        self.assertIn("error", trav_st)
+
         # Coordinator allowed on workflow_transition
         inited = json.loads(
             h.workflow_transition("coordinator", "GameSeeds/DemoGame", "init", "feat-1")

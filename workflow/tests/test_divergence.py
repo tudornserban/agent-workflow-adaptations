@@ -48,6 +48,25 @@ watched_paths:
             self.assertTrue(res_pin["updated"])
             self.assertIn(sha2, manifest.read_text(encoding="utf-8"))
 
+    def test_encodes_slash_branch_names_in_api_urls(self) -> None:
+        from unittest.mock import patch
+        from workflow.tools import check_upstream_divergence as cud
+
+        seen_urls: list[str] = []
+
+        def fake_get(url: str, headers=None):
+            seen_urls.append(url)
+            if "gitlab.com" in url:
+                return {"commit": {"id": "abc"}}
+            return {"sha": "abc"}
+
+        with patch.object(cud, "_http_get_json", side_effect=fake_get):
+            cud._check_gitlab_api("group/proj", "release/v1", "abc", [])
+            cud._check_github_api("owner/repo", "release/v1", "abc", [])
+
+        self.assertTrue(any("release%2Fv1" in u for u in seen_urls if "gitlab.com" in u))
+        self.assertTrue(any("release%2Fv1" in u for u in seen_urls if "api.github.com" in u))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -168,6 +168,27 @@ access_overrides:
             self.assertEqual(cfg["flags"]["MAX_REVIEW_RETRIES"], 4)
             self.assertFalse(resolve_effective_git_enabled(cfg, env={}))
 
+    def test_quoted_false_git_enabled_fails_closed_and_check_project_rejects_it(self) -> None:
+        from workflow.tools.check_project import audit_project
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "QuotedFalse"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "workflow" / "project.yaml").write_text(
+                'schema_version: 2\nproject_id: qf\nproject_name: QF\nproject_type: game\nflags:\n  GIT_ENABLED: "false"\n',
+                encoding="utf-8",
+            )
+            cfg = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertFalse(resolve_effective_git_enabled(cfg, env={}))
+            audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertFalse(audit["ok"])
+
+            # Malformed YAML returns ok: False instead of raising
+            (repo / "workflow" / "project.yaml").write_text("broken: [unclosed\n", encoding="utf-8")
+            bad_audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertFalse(bad_audit["ok"])
+            self.assertTrue(bad_audit["errors"])
+
 
 if __name__ == "__main__":
     unittest.main()

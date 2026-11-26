@@ -140,6 +140,11 @@ protected_write_prefixes:
             "src/../.env",
             r"external\coreengine\x.cpp",
             "/etc/passwd",
+            " /etc/passwd",
+            " .env",
+            ".env ",
+            "external/CoreEngine ",
+            "C:foo.txt",
         ):
             task = _make_task_handoff(
                 scope={
@@ -150,6 +155,19 @@ protected_write_prefixes:
             )
             errs = validate_payload(task, cfg)
             self.assertTrue(errs, f"Expected error for bad path {bad_path!r}")
+
+    def test_dotfile_protected_prefixes_do_not_false_positive_on_non_dotfiles(self) -> None:
+        cfg = self._config_for(
+            "schema_version: 2\nproject_id: g\nproject_name: G\nproject_type: game\n"
+        )
+        task = _make_task_handoff(
+            scope={
+                "read_files": [],
+                "allowed_write_paths": ["env/dev.json", "git/hooks.py"],
+                "forbidden_paths": [],
+            }
+        )
+        self.assertEqual(validate_payload(task, cfg), [])
 
     def test_role_forbidden_write_and_strict_can_write(self) -> None:
         cfg = self._config_for(

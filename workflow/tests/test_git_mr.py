@@ -63,6 +63,14 @@ git:
             joined = " && ".join(res["planned_commands"])
             self.assertIn("gh pr create", joined)
 
+            # When GIT_MR_ON_PUSH is false, omit gh pr create / MR flags
+            cfg["flags"]["GIT_MR_ON_PUSH"] = False
+            res_no_mr = push_mr(repo, title="Test Push Only", dry_run=True, config=cfg)
+            self.assertTrue(res_no_mr["ok"])
+            joined_no_mr = " && ".join(res_no_mr["planned_commands"])
+            self.assertNotIn("gh pr create", joined_no_mr)
+            self.assertIn("git push", joined_no_mr)
+
     def test_submodule_layout_does_not_dirty_workflow_root_when_git_disabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "StandaloneGame"
