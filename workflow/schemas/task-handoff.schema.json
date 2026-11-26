@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/task-handoff.schema.json",
+  "title": "TaskHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "feature_id",
+    "epic_id",
+    "run_id",
+    "state",
+    "from_role",
+    "to_role",
+    "created_at",
+    "task_difficulty",
+    "recommended_tier",
+    "routing_rationale",
+    "context_pack",
+    "objective",
+    "scope",
+    "acceptance_criteria"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "TaskHandoff" },
+    "schema_version": { "const": 2 },
+    "feature_id": { "type": "string", "minLength": 1 },
+    "epic_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "state": { "$ref": "common.schema.json#/$defs/workflow_state" },
+    "from_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "task_difficulty": { "$ref": "common.schema.json#/$defs/task_difficulty" },
+    "recommended_tier": { "$ref": "common.schema.json#/$defs/model_tier" },
+    "routing_rationale": { "type": "string", "minLength": 1 },
+    "context_pack": { "$ref": "common.schema.json#/$defs/context_pack" },
+    "objective": { "type": "string", "minLength": 1 },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["read_files", "allowed_write_paths", "forbidden_paths"],
+      "properties": {
+        "read_files": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+        },
+        "allowed_write_paths": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+        },
+        "forbidden_paths": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+        }
+      }
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "prior_feedback_path": { "type": ["string", "null"] },
+    "module_id": { "type": ["string", "null"] },
+    "cross_cutting": { "type": "boolean" }
+  }
+}

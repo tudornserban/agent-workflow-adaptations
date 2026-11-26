@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/result-handoff.schema.json",
+  "title": "ResultHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "feature_id",
+    "run_id",
+    "state",
+    "from_role",
+    "to_role",
+    "created_at",
+    "status",
+    "summary",
+    "files_modified",
+    "commands_executed",
+    "assumptions"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "ResultHandoff" },
+    "schema_version": { "const": 2 },
+    "feature_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "state": { "$ref": "common.schema.json#/$defs/workflow_state" },
+    "from_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "status": { "type": "string", "enum": ["success", "fail", "blocked"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "files_modified": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+    },
+    "commands_executed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "exit_code"],
+        "properties": {
+          "command": { "type": "string", "minLength": 1 },
+          "exit_code": { "type": "integer" }
+        }
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "blockers": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "telemetry_path": { "type": ["string", "null"] },
+    "module_id": { "type": ["string", "null"] },
+    "preference_citations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

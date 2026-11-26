@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/review-handoff.schema.json",
+  "title": "ReviewHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "feature_id",
+    "run_id",
+    "from_role",
+    "to_role",
+    "created_at",
+    "verdict",
+    "summary",
+    "invariants",
+    "findings"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "ReviewHandoff" },
+    "schema_version": { "const": 2 },
+    "feature_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "from_role": { "const": "reviewer" },
+    "to_role": { "const": "coordinator" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "verdict": { "type": "string", "enum": ["pass", "fail", "conditional"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "invariants": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": { "type": "boolean" }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "file", "message"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["blocking", "warning", "note"] },
+          "file": { "type": "string", "minLength": 1 },
+          "line": { "type": ["integer", "null"], "minimum": 1 },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "review_notes_path": { "type": ["string", "null"] }
+  }
+}

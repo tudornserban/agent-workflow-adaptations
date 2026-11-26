@@ -1,0 +1,52 @@
+# Abstract capability-tier routing policy (late-2026, vendor/model-agnostic).
+# Advisory honesty rule: omit actual_model / token / cost fields when the runtime
+# does not expose them; never fabricate numbers.
+schema_version: 2
+
+tier_order:
+  - nano
+  - fast
+  - balanced
+  - reasoning
+  - frontier
+
+difficulty_to_tier:
+  trivial: nano
+  low: fast
+  medium: balanced
+  high: reasoning
+  critical: frontier
+
+role_minimum_tier:
+  coordinator: fast
+  planner: balanced
+  implementer: fast
+  reviewer: reasoning
+  designer: balanced
+  creative-producer: balanced
+  infra: balanced
+  workflow-architect: reasoning
+
+risk_modifiers:
+  review_fail_bump: 1
+  debug_retry_threshold: 2
+  debug_retry_bump: 1
+  wrong_assumptions_bump: 1
+  high_confirmation_bump: 1
+
+evaluator_thresholds:
+  up_tier_min_runs: 4
+  up_tier_pass_rate_below: 0.70
+  up_tier_wrong_assumption_rate_at_least: 0.20
+  down_tier_min_runs: 8
+  down_tier_pass_rate_at_least: 0.90
+  down_tier_wrong_assumption_rate_at_most: 0.05
+  down_tier_scope_compliance_exact: 1.0
+
+# Illustrative late-2026 capability-tier adapter guidance (examples, not lock-in).
+tier_guidance:
+  nano: "Trivial mechanical formatting, index refreshes, simple schema fixes."
+  fast: "Well-scoped TDD implementation, small bug fixes, coordinator dispatch."
+  balanced: "Feature specs, multi-file refactors, design/asset briefs, infra scripts."
+  reasoning: "Isolated code review, architectural boundaries, tricky debugging, workflow design."
+  frontier: "Critical cross-cutting architecture, high-risk invariants, repeated escalations."

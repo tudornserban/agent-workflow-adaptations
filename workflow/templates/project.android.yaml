@@ -1,0 +1,51 @@
+schema_version: 2
+project_id: sample-android
+project_name: "Sample Android App"
+project_type: android
+maturity_tier: T2
+stack: ["kotlin", "compose", "gradle", "robolectric"]
+specs_dir: "specs"
+
+protected_write_prefixes:
+  - ".env"
+  - ".env.local"
+  - "local.properties"
+  - "keystore"
+
+review_invariants:
+  - "architecture_layer_hygiene"
+  - "security_and_privacy_checked"
+  - "accessibility_checked"
+  - "scope_respected"
+  - "tests_cover_acceptance_criteria"
+
+creative_gates:
+  - "ux_accepted"
+  - "visual_assets_ready"
+
+high_confirmation_paths:
+  - "app/build.gradle.kts"
+  - "app/src/main/AndroidManifest.xml"
+  - "gradle/libs.versions.toml"
+
+verification_commands:
+  unit_tests: "./gradlew testDebugUnitTest"
+  lint: "./gradlew lintDebug"
+
+git:
+  host: gitlab
+  remote: origin
+  target_branch: main
+  mr_mode: gitlab_push_options
+  require_feature_branch: true
+  chain_branch_allowed: true
+
+knowledge_index:
+  enabled: true
+  output_path: "docs/strategic/_index/manifest.json"
+
+preference_memory:
+  enabled: true
+  mcp_server: "memory"
+  auto_resolve_confidence_threshold: 0.85
+  escalate_domains: ["security", "breaking_api", "destructive_git"]

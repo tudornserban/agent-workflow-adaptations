@@ -1,0 +1,102 @@
+# Canonical V2 role access boundaries and project_type presets.
+schema_version: 2
+
+global_protected_write_prefixes:
+  - ".env"
+  - ".env.local"
+
+roles:
+  coordinator:
+    default_tier: fast
+    can_read: ["*"]
+    can_write: ["specs/", "workflow/logs/", "docs/plans/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/"]
+  planner:
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["specs/", "docs/specs/", "docs/adr/", "docs/plans/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/"]
+  implementer:
+    default_tier: fast
+    can_read: ["*"]
+    can_write: ["src/", "tests/", "core/", "client/", "Source/", "data/", "app/src/"]
+    forbidden_write: [".git/", ".env", ".env.local"]
+  reviewer:
+    default_tier: reasoning
+    can_read: ["*"]
+    can_write: ["specs/", "workflow/logs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "CMakeLists.txt"]
+  designer:
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["docs/strategic/", "docs/design/", "docs/epics/", "docs/user/", "balance/"]
+    forbidden_write: ["src/", "core/", "Source/", "app/src/"]
+  creative-producer:
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["assets/", "docs/art/", "docs/asset-briefs/", "data/"]
+    forbidden_write: ["src/", "core/", "Source/", "CMakeLists.txt"]
+  infra:
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: [".gitlab-ci.yml", ".github/", "CMakeLists.txt", "cmake/", "scripts/", "docs/ci/", "gradle/"]
+    forbidden_write: ["docs/strategic/", "docs/design/"]
+  workflow-architect:
+    default_tier: reasoning
+    can_read: ["*"]
+    can_write: ["AGENTS.md", "workflow/", "docs/migrations/", "docs/adr/", "skills/", "mcp/"]
+    forbidden_write: ["src/", "core/", "Source/", "app/src/"]
+
+project_type_presets:
+  game:
+    specs_dir: "specs"
+    review_invariants:
+      - "core_header_hygiene"
+      - "determinism_preserved"
+      - "scope_respected"
+      - "tests_cover_acceptance_criteria"
+    creative_gates:
+      - "mechanic_spec_accepted"
+      - "visual_assets_ready"
+      - "audio_assets_ready"
+    protected_write_prefixes:
+      - ".env"
+      - ".env.local"
+    high_confirmation_paths:
+      - "CMakeLists.txt"
+      - "src/interfaces/"
+  library:
+    specs_dir: "specs"
+    review_invariants:
+      - "module_scope_respected"
+      - "interface_semver_and_changelog"
+      - "no_forbidden_cross_module_includes"
+      - "tests_cover_acceptance_criteria"
+    creative_gates: []
+    protected_write_prefixes:
+      - ".env"
+      - ".env.local"
+    high_confirmation_paths:
+      - "core/interfaces/"
+      - "ffi/"
+      - "CMakeLists.txt"
+  android:
+    specs_dir: "specs"
+    review_invariants:
+      - "architecture_layer_hygiene"
+      - "security_and_privacy_checked"
+      - "accessibility_checked"
+      - "scope_respected"
+      - "tests_cover_acceptance_criteria"
+    creative_gates:
+      - "ux_accepted"
+      - "visual_assets_ready"
+    protected_write_prefixes:
+      - ".env"
+      - ".env.local"
+      - "local.properties"
+      - "keystore"
+    high_confirmation_paths:
+      - "app/build.gradle.kts"
+      - "app/src/main/AndroidManifest.xml"
+      - "gradle/libs.versions.toml"

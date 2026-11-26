@@ -1,0 +1,14 @@
+{
+  "schema_version": 2,
+  "note": "Illustrative USD per 1M tokens by abstract capability tier. Non-billing estimates only.",
+  "tiers": {
+    "nano": { "input_per_1m_usd": 0.15, "output_per_1m_usd": 0.60 },
+    "fast": { "input_per_1m_usd": 0.50, "output_per_1m_usd": 2.00 },
+    "balanced": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
+    "reasoning": { "input_per_1m_usd": 6.00, "output_per_1m_usd": 30.00 },
+    "frontier": { "input_per_1m_usd": 15.00, "output_per_1m_usd": 75.00 }
+  },
+  "models": {
+    "default": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 }
+  }
+}

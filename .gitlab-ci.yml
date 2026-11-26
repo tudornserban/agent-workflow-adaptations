@@ -1,7 +1,8 @@
-stages: [check]
+stages: [test]
 
-workflow-files:
-  stage: check
-  image: alpine:latest
+workflow-v2-tests:
+  stage: test
+  image: python:3.12-slim
   script:
-    - test -f agents/infra-agent.md
+    - python3 -m unittest discover -s workflow/tests -v
+    - python3 workflow/cli.py state dry-run

@@ -1,0 +1,54 @@
+schema_version: 2
+project_id: sample-library
+project_name: "Sample Library"
+project_type: library
+maturity_tier: T2
+stack: ["cpp17", "cmake", "ninja", "ctest"]
+specs_dir: "specs"
+
+protected_write_prefixes:
+  - ".env"
+  - ".env.local"
+
+review_invariants:
+  - "module_scope_respected"
+  - "interface_semver_and_changelog"
+  - "no_forbidden_cross_module_includes"
+  - "determinism_preserved"
+  - "tests_cover_acceptance_criteria"
+
+high_confirmation_paths:
+  - "core/interfaces/"
+  - "ffi/"
+  - "CMakeLists.txt"
+
+verification_commands:
+  build: "cmake -S . -B build -G Ninja -DBUILD_TESTS=ON && cmake --build build --parallel"
+  unit_tests: "ctest --test-dir build --output-on-failure"
+  module_deps: "./scripts/check-module-deps.sh"
+
+module_workflow:
+  enabled: true
+  single_module_default: true
+  registry_path: "docs/agentic/modules/registry.json"
+  manifests_glob: "docs/agentic/modules/*.module.json"
+  interfaces_changelog: "core/interfaces/CHANGELOG.md"
+  dependency_checker: "./scripts/check-module-deps.sh"
+
+git:
+  host: github
+  remote: origin
+  target_branch: main
+  mr_mode: gh_cli
+  require_feature_branch: true
+  chain_branch_allowed: true
+
+knowledge_index:
+  enabled: true
+  output_path: "docs/strategic/_index/manifest.json"
+
+preference_memory:
+  enabled: true
+  mcp_server: "memory"
+  auto_resolve_confidence_threshold: 0.85
+  escalate_domains: ["security", "breaking_api", "destructive_git"]

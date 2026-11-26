@@ -1,0 +1,75 @@
+# V2 Workflow Engine Manual (`workflow/`)
+
+Zero-dependency Python 3.10+ stdlib workflow kernel shared across all GameSeeds titles, `CoreEngine`, and Android apps.
+
+## Discovery & Consumer Wiring
+
+Consumer repos keep only `AGENTS.md`, `workflow/project.yaml`, and a thin copy of `workflow/templates/workflow_run.py` as `scripts/workflow.py`. Engine discovery order:
+
+1. `--workflow-root <dir>`
+2. `$AGENT_WORKFLOW_ROOT`
+3. `<repo>/external/AgentWorkflowAdaptations` (or `external/agent-workflow-adaptations`)
+4. `<repo>/../../AgentWorkflowAdaptations` (umbrella `GameSeeds/<game>` layout)
+5. `<repo>/../AgentWorkflowAdaptations` (sibling / `CoreEngine` layout)
+
+For standalone CI checkouts without submodules, pass `--bootstrap` with `workflow/workflow.lock.json` pointing to `https://github.com/tudornserban/agent-workflow-adaptations.git`.
+
+## 6+2 Deterministic FSM
+
+```text
+PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_READY
+                                ▲              │            │
+                                └── DEBUGGING ◄┘            │ (fail / conditional)
+                                └───────────────────────────┘
+                                               └──► ESCALATED (retries exhausted)
+```
+
+## CLI Quick Reference
+
+```bash
+# Dry-run the 6+2 FSM without writing to the repo
+python3 workflow/cli.py --repo-root <repo> state dry-run
+
+# Initialize a feature (pass --module <id> or --cross-cutting when module_workflow.enabled: true)
+python3 workflow/cli.py --repo-root <repo> state init feat-001 --difficulty medium
+
+# Advance / fail / check status
+python3 workflow/cli.py --repo-root <repo> state advance feat-001 --handoff path/to/handoff.json
+python3 workflow/cli.py --repo-root <repo> state fail feat-001 --reason "ctest failed"
+python3 workflow/cli.py --repo-root <repo> state status feat-001
+
+# Validate TaskHandoff, ResultHandoff, ReviewHandoff, or AgentRunTelemetry JSON
+python3 workflow/cli.py --repo-root <repo> validate handoff.json
+
+# Evaluate telemetry (single repo or portfolio)
+python3 workflow/cli.py --repo-root <repo> eval --write-report
+python3 workflow/cli.py eval --workspace-root /path/to/Separate --write-report
+
+# Build Knowledge Base manifest (skips cleanly if knowledge_index.enabled: false)
+python3 workflow/cli.py --repo-root <repo> kb-index
+
+# Check branch & GIT_ENABLED policy / push MR or PR
+python3 workflow/cli.py --repo-root <repo> git-mr check
+python3 workflow/cli.py --repo-root <repo> git-mr push-mr --title "feat: ..." --dry-run
+
+# Upstream parity/divergence check
+python3 workflow/cli.py --repo-root <repo> divergence --manifest workflow/sync/watch.yaml --upstream-dir ../Upstream
+
+# Audit consumer project.yaml & AGENTS.md
+python3 workflow/cli.py --repo-root <repo> check-project
+```
+
+## Maturity Tiers (T0–T3)
+
+| Tier | Scope | Required Machinery |
+|------|-------|--------------------|
+| **T0** | Spike / prototype | `AGENTS.md` + `workflow/project.yaml` |
+| **T1** | Active single-dev repo | + 6+2 FSM (`state_machine.py`) + truthful telemetry |
+| **T2** | Production game / library (default) | + strict JSON handoffs (`validate_handoff.py`), KB index, `recommendation-with-confidence` |
+| **T3** | Multi-repo studio automation | + `workspace-agent` MCP server, portfolio `eval --workspace-root`, routing reviews |
+
+## Testing
+
+```bash
+python3 -m unittest discover -s workflow/tests -v
+```

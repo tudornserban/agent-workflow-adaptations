@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/common.schema.json",
+  "title": "Common V2 Workflow Definitions",
+  "$defs": {
+    "role_id": {
+      "type": "string",
+      "enum": [
+        "coordinator",
+        "planner",
+        "implementer",
+        "reviewer",
+        "designer",
+        "creative-producer",
+        "infra",
+        "workflow-architect"
+      ]
+    },
+    "workflow_state": {
+      "type": "string",
+      "enum": [
+        "PREFLIGHT",
+        "SPEC_READY",
+        "IMPLEMENTING",
+        "VERIFYING",
+        "DEBUGGING",
+        "REVIEWING",
+        "FEATURE_READY",
+        "ESCALATED"
+      ]
+    },
+    "task_difficulty": {
+      "type": "string",
+      "enum": ["trivial", "low", "medium", "high", "critical"]
+    },
+    "model_tier": {
+      "type": "string",
+      "enum": ["nano", "fast", "balanced", "reasoning", "frontier"]
+    },
+    "context_pack": {
+      "type": "string",
+      "enum": ["minimal", "standard", "deep"]
+    },
+    "iso8601_utc": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "repo_path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/project-config.schema.json",
+  "title": "Consumer Project V2 Workflow Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project_id", "project_name", "project_type"],
+  "properties": {
+    "schema_version": { "const": 2 },
+    "project_id": { "type": "string", "minLength": 1 },
+    "project_name": { "type": "string", "minLength": 1 },
+    "project_type": { "type": "string", "enum": ["game", "library", "android"] },
+    "maturity_tier": { "type": "string", "enum": ["T0", "T1", "T2", "T3"], "default": "T2" },
+    "stack": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "specs_dir": { "type": "string", "minLength": 1, "default": "specs" },
+    "protected_write_prefixes": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "review_invariants": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "creative_gates": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "high_confirmation_paths": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "verification_commands": {
+      "type": "object",
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "GIT_ENABLED": { "type": "boolean" },
+        "GIT_REQUIRE_FEATURE_BRANCH": { "type": "boolean" },
+        "GIT_TARGET_BRANCH": { "type": "string", "minLength": 1 },
+        "GIT_MR_ON_PUSH": { "type": "boolean" },
+        "GIT_CHAIN_BRANCH_ALLOWED": { "type": "boolean" },
+        "MAX_DEBUG_RETRIES": { "type": "integer", "minimum": 0 },
+        "MAX_REVIEW_RETRIES": { "type": "integer", "minimum": 0 },
+        "AUTO_ESCALATE_MODEL_TIER": { "type": "boolean" },
+        "STRICT_HANDOFF_VALIDATION": { "type": "boolean" },
+        "STRICT_ACCESS_CAN_WRITE": { "type": "boolean" }
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "host": { "type": "string", "enum": ["gitlab", "github"] },
+        "remote": { "type": "string", "minLength": 1 },
+        "target_branch": { "type": "string", "minLength": 1 },
+        "mr_mode": { "type": "string", "enum": ["gitlab_push_options", "gh_cli", "manual"] },
+        "require_feature_branch": { "type": "boolean" },
+        "chain_branch_allowed": { "type": "boolean" }
+      }
+    },
+    "access_overrides": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "add_can_write": { "type": "array", "items": { "type": "string" } },
+          "add_forbidden_write": { "type": "array", "items": { "type": "string" } },
+          "replace_can_write": { "type": "array", "items": { "type": "string" } },
+          "replace_forbidden_write": { "type": "array", "items": { "type": "string" } },
+          "add_can_read": { "type": "array", "items": { "type": "string" } },
+          "replace_can_read": { "type": "array", "items": { "type": "string" } },
+          "default_tier": { "$ref": "common.schema.json#/$defs/model_tier" }
+        }
+      }
+    },
+    "knowledge_index": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "output_path": { "type": "string", "minLength": 1 },
+        "scan_roots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "priority": { "type": "integer", "minimum": 0 },
+              "tag": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "module_workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "single_module_default": { "type": "boolean" },
+        "registry_path": { "type": "string" },
+        "manifests_glob": { "type": "string" },
+        "interfaces_changelog": { "type": "string" },
+        "dependency_checker": { "type": "string" }
+      }
+    },
+    "preference_memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mcp_server": { "type": "string" },
+        "auto_resolve_confidence_threshold": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+        "escalate_domains": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "upstream_watches": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

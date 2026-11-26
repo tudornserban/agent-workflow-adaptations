@@ -1,5 +1,17 @@
-# Global workflow flags for the Separate workspace agent system.
-# Agents that perform Git operations MUST read this file before any mutating Git step.
-#
-# GIT_ENABLED — when false, skip or defer all mutating Git operations (see docs/GIT_WORKFLOW_POLICY.md).
+# Global V2 workflow flags for the Separate workspace agent system.
+# Agents and workflow tools MUST read this file before any mutating Git operation.
+# Precedence for GIT_ENABLED (fail-safe AND):
+#   env(AGENT_WORKFLOW_GIT_ENABLED) AND global(workflow-flags.yaml) AND project(workflow/project.yaml)
+schema_version: 2
+
 GIT_ENABLED: true
+GIT_REQUIRE_FEATURE_BRANCH: true
+GIT_TARGET_BRANCH: "main"
+GIT_MR_ON_PUSH: true
+GIT_CHAIN_BRANCH_ALLOWED: true
+
+MAX_DEBUG_RETRIES: 3
+MAX_REVIEW_RETRIES: 2
+AUTO_ESCALATE_MODEL_TIER: true
+STRICT_HANDOFF_VALIDATION: true
+STRICT_ACCESS_CAN_WRITE: false
