@@ -1,0 +1,53 @@
+# Game & CoreEngine Development Workflow (V2)
+
+Canonical V2 engineering playbook for **GameSeeds** games (`project_type: game`) and **CoreEngine** (`project_type: library`), powered by [`workflow/`](workflow/README.md).
+
+## 1. Unified 6+2 FSM & 8 Roles
+
+All engineering features flow through one deterministic state machine (`workflow/orchestrator/state_machine.py`):
+
+```text
+PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_READY
+                                ▲              │            │
+                                └── DEBUGGING ◄┘            │ (fail / conditional)
+                                └───────────────────────────┘
+                                               └──► ESCALATED (retries exhausted)
+```
+
+| Layer | Roles | Purpose |
+|-------|-------|---------|
+| **Upstream (outside loop)** | `designer`, `creative-producer` | GDD/mechanic specs, balance tables, L0–L3 KB, visual/audio/3D/cutscene assets; unlock `creative_gates`. |
+| **Engineering loop** | `coordinator`, `planner`, `implementer`, `reviewer` | Scoped `TaskHandoff` → micro-TDD → verification → isolated `ReviewHandoff`. |
+| **Platform & Meta** | `infra`, `workflow-architect` | CMake/UBT/Godot/CI/submodules, `workflow/project.yaml` alignment. |
+
+**Lightweight-task rule:** Single-file doc, typo, or non-protected config edits outside `high_confirmation_paths` bypass full FSM ceremony while still running relevant checks and honoring `GIT_ENABLED`.
+
+## 2. Portfolio Stack Patterns
+
+### A. C++17 + `CoreEngine` Headless Simulation
+- Keep `src/core/` and `src/interfaces/` pure C++17 + `CoreEngine` with zero rendering, audio, GUI, or OS headers.
+- All randomness flows through `CoreEngine::DeterministicRNG`; gameplay tuning lives in `data/*.json`.
+- Protect read-only `CoreEngine` checkouts (`external/coreengine`, `build/_deps`) via `protected_write_prefixes`.
+
+### B. Godot 4.x (Full Root Project or Pattern B Client)
+- **Pattern B Client (`DynamicGO`, `ZodiacWars`, `misspellcasters`):** Godot `client/` consumes snapshots/commands from headless C++ simulation via wire protocol or flat C FFI; never duplicate gameplay rules in GDScript.
+- **Root Godot + C++ Core (`SwordDistrict`):** `project.godot` at root with `src_cpp/core/` behind `src_cpp/ffi/sd_c_api.h`; verify both `ctest` and headless Godot GUT tests.
+
+### C. Unreal Engine 5.8+ Dual-Module RTTI Boundary (`ChooseYourDestiny`)
+- Pure simulation module (`bUseRTTI = true`, C++17 + `CoreEngineCore`) exposes only pImpl value structs via `*_API` headers; UE gameplay module (`bUseRTTI = false`) never leaks `UObject`/`AActor`/Slate into sim.
+- Guard `CoreEngine` includes with `#pragma push_macro("PI"/"HALF_PI"/"TWO_PI"/"check")`.
+
+### D. Raylib & Web/TypeScript Clients (`DynamicGO`, `AscendantExpanse`)
+- Enforce headless compilation (`-D..._BUILD_RAYLIB_CLIENT=OFF`) and automated serializer↔client wire parity (`contract-check.py`) via custom `review_invariants`.
+
+### E. `CoreEngine` Library Mode (`project_type: library`)
+- Enable `module_workflow: { enabled: true, single_module_default: true, registry_path: "docs/agentic/modules/registry.json", interfaces_changelog: "core/interfaces/CHANGELOG.md", dependency_checker: "./scripts/check-module-deps.sh" }`.
+- Initialize tasks with `--module <module_id>` (or `--cross-cutting` when approved).
+- Reviewer verifies `module_scope_respected`, `interface_semver_and_changelog`, `no_forbidden_cross_module_includes`, `determinism_preserved`, and `tests_cover_acceptance_criteria`.
+
+## 3. Handoffs, Honesty & Personal Memory
+
+- Validate all `TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, and `AgentRunTelemetry` JSON via `python3 scripts/workflow.py validate <file.json>`.
+- **No fabrication:** Omit unmeasured token/cost/model fields in telemetry; never self-approve reviews; report unrun checks honestly.
+- **Personal memory (`memory` MCP):** Consult `memory_core` at session start and `memory_search` / `taste_rank` before preference-dependent choices; auto-resolve when confidence `>= 0.85` outside `escalate_domains` and cite `MEM-*` IDs in `ResultHandoff.preference_citations`.
+- **Git delivery:** Never commit or push directly to `main`; use `python3 scripts/workflow.py git-mr check` and `push-mr` (respecting `GIT_ENABLED`).

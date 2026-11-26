@@ -1,0 +1,48 @@
+# AgentWorkflowAdaptations (V2)
+
+Canonical, IDE-agnostic **V2 agentic workflow engine**, reusable late-2026 skills, domain playbooks, workspace MCP server, and consumer migration plans for the **GameSeeds** portfolio, **CoreEngine**, and Android apps.
+
+Works identically across **Antigravity, Claude Code, Codex, Cursor, Windsurf**, and headless **GitLab CI / GitHub Actions** runners.
+
+## Architecture at a Glance
+
+- **Zero-dependency V2 Engine (`workflow/`):** Python 3.10+ standard library only.
+  - `workflow/cli.py` — Unified CLI (`state`, `validate`, `eval`, `kb-index`, `git-mr`, `divergence`, `check-project`).
+  - `workflow/config_loader.py` — Stdlib YAML/JSON parser, path discovery, `project_type` presets (`game`, `library`, `android`), and fail-safe `GIT_ENABLED` AND-gate.
+  - `workflow/orchestrator/state_machine.py` — Deterministic 6+2 FSM (`PREFLIGHT → SPEC_READY → IMPLEMENTING → VERIFYING → REVIEWING → FEATURE_READY`, plus `DEBUGGING` and `ESCALATED`), `module_workflow` gating, and automatic `high_confirmation_paths` tier escalation.
+  - `workflow/tools/` — `validate_handoff.py`, `evaluate_runs.py` (single-repo & portfolio `--workspace-root`), `build_knowledge_index.py`, `git_mr.py` (GitLab & GitHub), `check_upstream_divergence.py`, `check_project.py`.
+  - `workflow/agents/` — 8 lean, IDE-agnostic canonical role prompts (`coordinator`, `planner`, `implementer`, `reviewer`, `designer`, `creative-producer`, `infra`, `workflow-architect`).
+  - `workflow/schemas/` & `workflow/policies/` — V2 JSON schemas (`TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, `AgentRunTelemetry`, `project-config`) and abstract capability-tier routing/pricing policies.
+  - `workflow/templates/` — Ready-to-copy `workflow_run.py` launcher, `AGENTS.{game,library,android}.md`, and `project.{game,library,android}.yaml`.
+- **Domain Playbooks:** [`GAME_DEV_WORKFLOW.md`](GAME_DEV_WORKFLOW.md), [`ANDROID_APP_WORKFLOW.md`](ANDROID_APP_WORKFLOW.md), [`ASSET_PRODUCTION_WORKFLOW.md`](ASSET_PRODUCTION_WORKFLOW.md).
+- **8 Late-2026 Skills (`skills/` + `skills-registry.yaml`):** Composable engineering, asset production, quality/permanence, KB management, and `memory`-MCP-backed confidence recommendations.
+- **V2 MCP Server (`mcp/workspace_agent_mcp/`):** Exposes read-only and role-gated V2 workflow/KB/profiler tools directly on top of `workflow/`.
+- **Consumer Migration Plans (`docs/migrations/`):** Concrete migration guides and ready-to-copy `workflow/project.yaml` configs for `CoreEngine` and all 9 `GameSeeds` games (plus an Android pointer for `Apps/MouthPiece`).
+
+## Quick Start (Onboarding a Consumer Repo)
+
+1. Copy `workflow/templates/workflow_run.py` into `<repo>/scripts/workflow.py`.
+2. Copy `workflow/templates/project.<type>.yaml` to `<repo>/workflow/project.yaml` and customize stack, protected paths, review invariants, and verification commands.
+3. Copy `workflow/templates/AGENTS.<type>.md` to `<repo>/AGENTS.md` and add the repo's golden architectural rules.
+4. For standalone CI or single-repo clones, add the public GitHub mirror as a submodule or lockfile:
+   ```bash
+   git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
+   ```
+5. Verify:
+   ```bash
+   python3 scripts/workflow.py check-project
+   python3 scripts/workflow.py state dry-run
+   ```
+
+## Running Engine Tests
+
+```bash
+python3 -m unittest discover -s workflow/tests -v
+python3 workflow/cli.py state dry-run
+```
+
+## Git Safety Flag (`GIT_ENABLED`)
+
+Mutating Git operations honor strict fail-safe AND semantics across:
+`env(AGENT_WORKFLOW_GIT_ENABLED)` AND `AgentWorkflowAdaptations/workflow-flags.yaml` AND `<repo>/workflow/project.yaml:flags`.
+See [`docs/GIT_WORKFLOW_POLICY.md`](docs/GIT_WORKFLOW_POLICY.md).
