@@ -71,6 +71,43 @@ git:
             self.assertNotIn("gh pr create", joined_no_mr)
             self.assertIn("git push", joined_no_mr)
 
+    def test_defaults_to_github_gh_cli_and_preserves_explicit_gitlab_mode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "DefaultHostGame"
+            repo.mkdir()
+            _init_git_repo(repo, branch="feat/default-gh")
+            (repo / "workflow").mkdir()
+            (repo / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: dg\nproject_name: DG\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            cfg = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertEqual(cfg["git"]["host"], "github")
+            self.assertEqual(cfg["git"]["mr_mode"], "gh_cli")
+            chk = check_git_mr(repo, config=cfg)
+            self.assertEqual(chk["mr_mode"], "gh_cli")
+            res = push_mr(repo, title="Default PR", dry_run=True, config=cfg)
+            self.assertTrue(res["ok"])
+            self.assertIn("gh pr create", " && ".join(res["planned_commands"]))
+
+            # Explicit GitLab mirror/legacy config remains supported
+            (repo / "workflow" / "project.yaml").write_text(
+                """
+schema_version: 2
+project_id: dg
+project_name: DG
+project_type: game
+git:
+  host: gitlab
+  mr_mode: gitlab_push_options
+""",
+                encoding="utf-8",
+            )
+            cfg_gl = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+            res_gl = push_mr(repo, title="GitLab MR", dry_run=True, config=cfg_gl)
+            self.assertTrue(res_gl["ok"])
+            self.assertIn("merge_request.create", " && ".join(res_gl["planned_commands"]))
+
     def test_submodule_layout_does_not_dirty_workflow_root_when_git_disabled(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp) / "StandaloneGame"

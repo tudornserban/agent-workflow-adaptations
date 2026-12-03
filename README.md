@@ -24,7 +24,7 @@ Works identically across **Antigravity, Claude Code, Codex, Cursor, Windsurf**, 
 1. Copy `workflow/templates/workflow_run.py` into `<repo>/scripts/workflow.py`.
 2. Copy `workflow/templates/project.<type>.yaml` to `<repo>/workflow/project.yaml` and customize stack, protected paths, review invariants, and verification commands.
 3. Copy `workflow/templates/AGENTS.<type>.md` to `<repo>/AGENTS.md` and add the repo's golden architectural rules.
-4. For standalone CI or single-repo clones, add the public GitHub mirror as a submodule or lockfile:
+4. For standalone CI or single-repo clones, add the canonical GitHub repository as a submodule or lockfile:
    ```bash
    git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
    ```

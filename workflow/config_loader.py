@@ -510,10 +510,10 @@ def load_project_config(
     )
 
     git_cfg = {
-        "host": "gitlab",
+        "host": "github",
         "remote": "origin",
         "target_branch": str(merged_flags.get("GIT_TARGET_BRANCH", "main")),
-        "mr_mode": "gitlab_push_options",
+        "mr_mode": "gh_cli",
         "require_feature_branch": bool(merged_flags.get("GIT_REQUIRE_FEATURE_BRANCH", True)),
         "chain_branch_allowed": bool(merged_flags.get("GIT_CHAIN_BRANCH_ALLOWED", True)),
     }

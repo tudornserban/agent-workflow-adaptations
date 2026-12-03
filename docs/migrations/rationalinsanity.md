@@ -69,11 +69,27 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: "rational-insanity"
+  engine: "cpp17"
+  preferred_formats:
+    image: "png"
+    audio: "ogg"
+  style_pillars:
+    - "Rational Insanity shared-universe silhouette canon"
+    - "high-contrast tactical clarity"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "zero_cost_first"
+  custom_asset_classes: ["unit_sprites", "battlefield_sfx"]
 ```
 
 ## 3. `AGENTS.md` Updates (Phase 1)
 - **Keep intact:** `docs/plans/LIVING_PLAN.md`, the manifest-scoped PR workflow, the pinned-SHA `VALIDATION: YES` squash automerge contract, and the explicit ban on recreating `docs/strategic/`, `docs/specs/`, `docs/adr/`, `docs/epics/`.
-- **Add:** Reference to `workflow/project.yaml` (`knowledge_index.enabled: false`) and `scripts/workflow.py` (`check-project`, `validate`, `git-mr`).
+- **Add:** Reference to `workflow/project.yaml` (`knowledge_index.enabled: false`), `scripts/workflow.py` (`check-project`, `validate`, `git-mr`), and the `## Direct Asset Planning Access (asset-planner)` block from `workflow/templates/AGENTS.game.md` (uses `docs/art/asset-manifest.yaml`, which does not violate the ban on legacy strategic/epic dirs).
 - **Add Tudor's verbatim `memory` MCP rule block:**
 
 ```markdown
@@ -96,9 +112,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep (Phase 1)
 - **Delete:** `.cursor/agents/` (15 files) and `.cursor/skills/` (7 skills).
 - **Keep:** `docs/plans/LIVING_PLAN.md`, `external/coreengine.lock.json`, `./scripts/check-module-deps.sh`, `.github/workflows/fast.yml`, `.cursor/rules/rational-insanity-agentic.mdc` (or fold into `AGENTS.md`).
-- **Add:** `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 Matches `RationalInsanity`'s existing lockfile style (`external/coreengine.lock.json`): add `workflow/workflow.lock.json` pointing to `https://github.com/tudornserban/agent-workflow-adaptations.git` + commit SHA and invoke `python3 scripts/workflow.py --bootstrap check-project` in GitHub Actions (or add as a submodule under `external/AgentWorkflowAdaptations`).
 
 ## 6. Post-Migration Verification (Phase 1)

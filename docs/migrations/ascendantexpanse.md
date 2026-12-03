@@ -2,7 +2,7 @@
 
 ## 1. Current State Snapshot
 - **Location:** `Separate/GameSeeds/AscendantExpanse`
-- **Remotes:** GitLab `gamedev4680743/behaviour-machine-games/ascendant-expanse` (`.gitlab-ci.yml`).
+- **Remotes:** Canonical target GitHub (with legacy GitLab `gamedev4680743/behaviour-machine-games/ascendant-expanse` as optional mirror).
 - **Current setup:** Legacy V1 Cursor-only — no `AGENTS.md`, no `workflow/`. Contains 19 `.cursor/agents/*.md` (including domain-specific `pilot-vehicle-system-agent.md`, `character-pilot-design-agent.md`, `balance-agent.md`, `ae-strategic-agent.md`, `ae-workflow-architect.md`) and 10 `.cursor/skills/ascendant-expanse-*`.
 - **Stack:** `cpp17`, `coreengine`, `raylib` (shares the *Zodiac Military* universe with `ZodiacWars`).
 
@@ -41,10 +41,10 @@ verification_commands:
   unit_tests: "ctest --test-dir build --output-on-failure"
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 
@@ -57,10 +57,27 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: "zodiac-military"
+  engine: "raylib"
+  preferred_formats:
+    image: "png"
+    model_3d: "glb"
+    audio: "ogg"
+  style_pillars:
+    - "Zodiac Military shared-universe pilot and vehicle canon"
+    - "high-contrast silhouette readability"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "indie_lean"
+  custom_asset_classes: ["pilot_portraits", "vehicle_sprites", "combat_sfx"]
 ```
 
 ## 3. New Root `AGENTS.md` Structure
-- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md`.
+- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md` (which already includes the `## Direct Asset Planning Access (asset-planner)` block for `M0`–`M4` gap audits and pack vetting).
 - Fold durable domain rules from `.cursor/skills/ascendant-expanse-*` (`pilot-vehicle-design`, `lore-canon`, `faction-balance-template`, `coding-rules`) into `AGENTS.md` / `docs/design/`: C++/CMake + `CoreEngine` (`../../CoreEngine` or `../CoreEngine`, read-only) + Raylib; deterministic simulation; data-driven balance tables under `balance/`; preserve pilot/vehicle system & *Zodiac Military* universe canon (`GAME_DESIGN.md`, `docs/strategic/`, `docs/design/`).
 - Include Tudor's verbatim `memory` MCP rule block:
 
@@ -84,9 +101,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `.cursor/agents/` (19 files) and `.cursor/skills/` (10 skills — after extracting durable lore/pilot/balance rules into `docs/design/` & `AGENTS.md`).
 - **Keep:** `GAME_DESIGN.md`, `docs/strategic/`, `docs/design/`, `balance/`.
-- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

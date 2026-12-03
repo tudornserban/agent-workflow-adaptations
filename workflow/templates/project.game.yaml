@@ -39,10 +39,10 @@ flags:
   STRICT_ACCESS_CAN_WRITE: false
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 

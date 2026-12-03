@@ -2,7 +2,7 @@
 
 ## 1. Current State Snapshot
 - **Location:** `Separate/GameSeeds/VenusWars`
-- **Remotes:** GitLab `gamedev4680743/behaviour-machine-games/VenusWars` (`.gitlab-ci.yml`).
+- **Remotes:** Canonical target GitHub (with legacy GitLab `gamedev4680743/behaviour-machine-games/VenusWars` as optional mirror).
 - **Current setup:** Legacy V1 Cursor + V1 orchestrator — no `AGENTS.md`, no `workflow/`. Contains 15 `.cursor/agents/*.md`, 7 `.cursor/skills/venus-wars-*`, `docs/agents/{AGENT_CONFIGURATION.md, AGENT_RULES_AND_SKILLS.md}`, and `orchestrator/{mvp_orchestrator.py, README.md}` alongside root docs (`ARCHITECTURE.md`, `DESIRED_ARCHITECTURE.md`, `CODING_GUIDELINES.md`, `GAME_DESIGN.md`, `PFC_IMPLEMENTATION_GUIDE.md`).
 - **Stack:** `cpp17`, `coreengine`, `cmake`, `ctest`.
 
@@ -41,10 +41,10 @@ verification_commands:
   unit_tests: "ctest --test-dir build --output-on-failure"
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 
@@ -57,10 +57,26 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: null
+  engine: "cpp17"
+  preferred_formats:
+    image: "png"
+    audio: "ogg"
+  style_pillars:
+    - "high-contrast tactical battlefield readability"
+    - "dual-coded unit and faction cues"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "zero_cost_first"
+  custom_asset_classes: ["unit_icons", "terrain_tiles", "combat_sfx"]
 ```
 
 ## 3. New Root `AGENTS.md` Structure
-- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md`.
+- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md` (which already includes the `## Direct Asset Planning Access (asset-planner)` block for `M0`–`M4` gap audits and pack vetting).
 - Fold unique gameplay-testing and coding rules from `.cursor/skills/venus-wars-*` into `AGENTS.md` / `CODING_GUIDELINES.md`: C++17 + `CoreEngine` (`../../CoreEngine` or `../CoreEngine`, read-only); deterministic movement/PFC AI & combat simulation; follow `CODING_GUIDELINES.md` and `DESIRED_ARCHITECTURE.md`; specs under `specs/`.
 - Include Tudor's verbatim `memory` MCP rule block:
 
@@ -84,9 +100,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `orchestrator/mvp_orchestrator.py`, `orchestrator/README.md`, `docs/agents/`, `.cursor/agents/` (15 files), `.cursor/skills/` (7 skills).
 - **Keep:** `ARCHITECTURE.md`, `DESIRED_ARCHITECTURE.md`, `CODING_GUIDELINES.md`, `GAME_DESIGN.md`, `PFC_IMPLEMENTATION_GUIDE.md`, `specs/`.
-- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

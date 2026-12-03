@@ -19,11 +19,12 @@ AND <repo>/workflow/project.yaml : flags.GIT_ENABLED
      `<ISO-8601 UTC> | <role> | <repo_path> | <intended command>`
   4. Mirror to `AgentWorkflowAdaptations/logs/git-deferred-actions.log` **only** in non-submodule umbrella layouts (never dirty a submodule checkout).
 
-## 2. Feature-Branch & MR/PR Delivery (`workflow/tools/git_mr.py`)
+## 2. Feature-Branch & PR/MR Delivery (`workflow/tools/git_mr.py`)
 
+- **Canonical single source of truth:** GitHub (`git.host: github`, `git.mr_mode: gh_cli`) is the default across all V2 projects and starter templates; GitLab may be synced as an optional mirror.
 - Direct commits or pushes to `target_branch` (`main`) are forbidden when `git.require_feature_branch: true`.
 - Supported `git.mr_mode` options in `workflow/project.yaml`:
-  - `gitlab_push_options` — `git push -u <remote> <branch> -o merge_request.create -o merge_request.target=<target> -o merge_request.title=...`
-  - `gh_cli` — `git push -u <remote> <branch>` followed by `gh pr create --base <target> --head <branch> ...`
+  - `gh_cli` *(default)* — `git push -u <remote> <branch>` followed by `gh pr create --base <target> --head <branch> ...`
+  - `gitlab_push_options` *(optional mirror / legacy GitLab)* — `git push -u <remote> <branch> -o merge_request.create -o merge_request.target=<target> -o merge_request.title=...`
   - `manual` — pushes the feature branch only.
 - Check readiness anytime via `python3 scripts/workflow.py git-mr check` or preview with `git-mr push-mr --title "..." --dry-run`.
