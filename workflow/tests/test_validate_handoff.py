@@ -261,6 +261,47 @@ review_invariants:
         )
         self.assertEqual(validate_payload(tel, cfg), [])
 
+    def test_asset_planner_role_accepted_and_docs_only_boundaries_enforced(self) -> None:
+        cfg = self._config_for(
+            """
+schema_version: 2
+project_id: g
+project_name: G
+project_type: game
+flags:
+  STRICT_ACCESS_CAN_WRITE: true
+"""
+        )
+        ok_task = _make_task_handoff(
+            to_role="asset-planner",
+            scope={
+                "read_files": ["docs/design/gdd.md"],
+                "allowed_write_paths": ["docs/art/asset-manifest.yaml", "docs/asset-briefs/pack-vetting.md"],
+                "forbidden_paths": [],
+            },
+        )
+        self.assertEqual(validate_payload(ok_task, cfg), [])
+
+        ok_result = _make_result_handoff(
+            from_role="asset-planner",
+            files_modified=["docs/art/asset-manifest.yaml"],
+        )
+        self.assertEqual(validate_payload(ok_result, cfg), [])
+
+        for forbidden_path in ("assets/hero.png", "ASSETS/sfx/hit.ogg", "data/units.json", "src/core/foo.cpp", "CMakeLists.txt"):
+            bad_task = _make_task_handoff(
+                to_role="asset-planner",
+                scope={
+                    "read_files": [],
+                    "allowed_write_paths": [forbidden_path],
+                    "forbidden_paths": [],
+                },
+            )
+            self.assertTrue(validate_payload(bad_task, cfg), f"Expected error for {forbidden_path}")
+
+        self.assertEqual(cfg["roles"]["asset-planner"]["default_tier"], "balanced")
+        self.assertEqual(cfg["routing"]["role_minimum_tier"]["asset-planner"], "balanced")
+
 
 if __name__ == "__main__":
     unittest.main()

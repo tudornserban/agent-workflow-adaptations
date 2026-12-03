@@ -23,6 +23,7 @@ ROLE_IDS = frozenset(
         "implementer",
         "reviewer",
         "designer",
+        "asset-planner",
         "creative-producer",
         "infra",
         "workflow-architect",
