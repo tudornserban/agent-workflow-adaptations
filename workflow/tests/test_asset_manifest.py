@@ -214,6 +214,90 @@ assets:
             self.assertTrue(audit["ok"], audit)
             self.assertEqual(audit["warnings"], [])
 
+    def test_rejects_unhashable_list_and_dict_enum_values(self) -> None:
+        doc = _minimal_manifest(
+            target_milestone=["M1"],
+            assets=[
+                {
+                    "id": "demo-game:2d_sprite:unhashable",
+                    "name": "Unhashable Enums",
+                    "asset_class": "chars",
+                    "medium": ["2d_sprite"],
+                    "milestone_tier": {"tier": "M0"},
+                    "status": ["missing"],
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                    "selected_lane": ["cloud_ai_api"],
+                    "style": {"permanence_scope": ["game"]},
+                    "generation_options": [
+                        {
+                            "lane": ["cloud_ai_api"],
+                            "feasibility": {"level": "high"},
+                            "estimated_cost_usd": "$5",
+                            "estimated_effort": "1h",
+                            "consistency_risk": ["low"],
+                        }
+                    ],
+                    "ready_made_candidates": [
+                        {
+                            "title": "Pack",
+                            "source": "itch.io",
+                            "license": "CC0",
+                            "fit_verdict": ["direct_fit"],
+                        }
+                    ],
+                }
+            ],
+        )
+        errs, _ = validate_asset_manifest_dict(doc, expected_project_id="demo-game")
+        self.assertTrue(any("target_milestone" in e for e in errs), errs)
+        self.assertTrue(any(".medium" in e for e in errs), errs)
+        self.assertTrue(any(".milestone_tier" in e for e in errs), errs)
+        self.assertTrue(any(".status" in e for e in errs), errs)
+        self.assertTrue(any(".selected_lane" in e for e in errs), errs)
+        self.assertTrue(any("permanence_scope" in e for e in errs), errs)
+        self.assertTrue(any(".lane" in e for e in errs), errs)
+        self.assertTrue(any(".feasibility" in e for e in errs), errs)
+        self.assertTrue(any(".consistency_risk" in e for e in errs), errs)
+        self.assertTrue(any(".fit_verdict" in e for e in errs), errs)
+
+    def test_rejects_null_characteristics_and_style_and_symlink_escape(self) -> None:
+        doc = _minimal_manifest(
+            assets=[
+                {
+                    "id": "demo-game:2d_sprite:null-blocks",
+                    "name": "Null Blocks",
+                    "asset_class": "chars",
+                    "medium": "2d_sprite",
+                    "milestone_tier": "M0",
+                    "status": "missing",
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                    "characteristics": None,
+                    "style": None,
+                }
+            ]
+        )
+        errs, _ = validate_asset_manifest_dict(doc, expected_project_id="demo-game")
+        self.assertTrue(any("characteristics" in e for e in errs), errs)
+        self.assertTrue(any("style" in e for e in errs), errs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            outside = Path(tmp) / "secret.yaml"
+            outside.write_text("schema_version: 1\n", encoding="utf-8")
+            repo = Path(tmp) / "SymlinkGame"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "docs" / "art").mkdir(parents=True)
+            (repo / "AGENTS.md").write_text("# AGENTS\nCall memory_core.\n", encoding="utf-8")
+            (repo / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: sym\nproject_name: Sym\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            (repo / "docs" / "art" / "asset-manifest.yaml").symlink_to(outside)
+            audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertFalse(audit["ok"], audit)
+            self.assertTrue(any("symlink" in e.lower() or "escape" in e.lower() or "outside" in e.lower() for e in audit["errors"]), audit)
+
 
 if __name__ == "__main__":
     unittest.main()

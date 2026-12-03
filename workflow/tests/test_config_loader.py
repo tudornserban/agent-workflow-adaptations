@@ -246,6 +246,23 @@ asset_profile:
         self.assertTrue(any("manifest_path" in e for e in errs), errs)
         self.assertTrue(any("art_bible_path" in e for e in errs), errs)
 
+        # Unhashable list/dict enum values in project config must return errors rather than raising TypeError
+        unhashable_raw = {
+            "schema_version": 2,
+            "project_id": "g",
+            "project_name": "G",
+            "project_type": ["game"],
+            "maturity_tier": {"t": "T2"},
+            "git": {"host": ["github"], "mr_mode": {}},
+            "asset_profile": {"budget_posture": ["indie_lean"]},
+        }
+        u_errs = validate_project_config_dict(unhashable_raw)
+        self.assertTrue(any("project_type" in e for e in u_errs), u_errs)
+        self.assertTrue(any("maturity_tier" in e for e in u_errs), u_errs)
+        self.assertTrue(any("git.host" in e for e in u_errs), u_errs)
+        self.assertTrue(any("git.mr_mode" in e for e in u_errs), u_errs)
+        self.assertTrue(any("budget_posture" in e for e in u_errs), u_errs)
+
 
 if __name__ == "__main__":
     unittest.main()

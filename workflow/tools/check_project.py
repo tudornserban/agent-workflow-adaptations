@@ -119,6 +119,14 @@ PROVENANCE_KEYS = frozenset({"source", "license", "attribution_required", "credi
 PROVENANCE_REQUIRED = frozenset({"source", "license", "attribution_required"})
 
 
+def _is_non_empty_str(val: Any) -> bool:
+    return isinstance(val, str) and bool(val.strip())
+
+
+def _in_enum(val: Any, allowed: frozenset[str]) -> bool:
+    return isinstance(val, str) and val in allowed
+
+
 def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
     """Validate raw parsed workflow/project.yaml dictionary against V2 schema rules."""
     errors: list[str] = []
@@ -129,14 +137,14 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
     for req in ("project_id", "project_name", "project_type"):
         if not isinstance(raw.get(req), str) or not str(raw.get(req)).strip():
             errors.append(f"missing or empty required field: {req}")
-    if raw.get("project_type") not in VALID_PROJECT_TYPES:
+    if not _in_enum(raw.get("project_type"), VALID_PROJECT_TYPES):
         errors.append(f"project_type must be one of {sorted(VALID_PROJECT_TYPES)}")
-    if "maturity_tier" in raw and raw["maturity_tier"] not in VALID_MATURITY_TIERS:
+    if "maturity_tier" in raw and not _in_enum(raw["maturity_tier"], VALID_MATURITY_TIERS):
         errors.append(f"maturity_tier must be one of {sorted(VALID_MATURITY_TIERS)}")
     if "git" in raw and isinstance(raw["git"], dict):
-        if "host" in raw["git"] and raw["git"]["host"] not in VALID_GIT_HOSTS:
+        if "host" in raw["git"] and not _in_enum(raw["git"]["host"], VALID_GIT_HOSTS):
             errors.append(f"git.host must be one of {sorted(VALID_GIT_HOSTS)}")
-        if "mr_mode" in raw["git"] and raw["git"]["mr_mode"] not in VALID_MR_MODES:
+        if "mr_mode" in raw["git"] and not _in_enum(raw["git"]["mr_mode"], VALID_MR_MODES):
             errors.append(f"git.mr_mode must be one of {sorted(VALID_MR_MODES)}")
     if "preference_memory" in raw and isinstance(raw["preference_memory"], dict):
         thresh = raw["preference_memory"].get("auto_resolve_confidence_threshold")
@@ -190,7 +198,7 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
                 if opt_str_key in ap and ap[opt_str_key] is not None:
                     if not isinstance(ap[opt_str_key], str) or not ap[opt_str_key].strip():
                         errors.append(f"asset_profile.{opt_str_key} must be a non-empty string or null")
-            if "budget_posture" in ap and ap["budget_posture"] not in VALID_BUDGET_POSTURES:
+            if "budget_posture" in ap and not _in_enum(ap["budget_posture"], VALID_BUDGET_POSTURES):
                 errors.append(f"asset_profile.budget_posture must be one of {sorted(VALID_BUDGET_POSTURES)}")
             if "preferred_formats" in ap:
                 pf = ap["preferred_formats"]
@@ -206,10 +214,6 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
                     if not isinstance(lv, list) or any(not isinstance(item, str) or not item.strip() for item in lv):
                         errors.append(f"asset_profile.{list_key} must be a list of non-empty strings")
     return errors
-
-
-def _is_non_empty_str(val: Any) -> bool:
-    return isinstance(val, str) and bool(val.strip())
 
 
 def validate_asset_manifest_dict(
@@ -258,7 +262,7 @@ def validate_asset_manifest_dict(
         if not isinstance(upd, str) or not ISO8601_UTC_RE.match(upd):
             errors.append("asset manifest: updated_at must be an ISO-8601 UTC timestamp")
 
-    if "target_milestone" in raw and raw["target_milestone"] not in VALID_MILESTONE_TIERS:
+    if "target_milestone" in raw and not _in_enum(raw["target_milestone"], VALID_MILESTONE_TIERS):
         errors.append(f"asset manifest: target_milestone must be one of {sorted(VALID_MILESTONE_TIERS)}")
 
     assets = raw.get("assets")
@@ -298,11 +302,11 @@ def validate_asset_manifest_dict(
             if req_str in entry and not _is_non_empty_str(entry[req_str]):
                 errors.append(f"{ctx}.{req_str} must be a non-empty string")
 
-        if "medium" in entry and medium not in VALID_ASSET_MEDIA:
+        if "medium" in entry and not _in_enum(medium, VALID_ASSET_MEDIA):
             errors.append(f"{ctx}.medium must be one of {sorted(VALID_ASSET_MEDIA)}")
-        if "milestone_tier" in entry and entry["milestone_tier"] not in VALID_MILESTONE_TIERS:
+        if "milestone_tier" in entry and not _in_enum(entry["milestone_tier"], VALID_MILESTONE_TIERS):
             errors.append(f"{ctx}.milestone_tier must be one of {sorted(VALID_MILESTONE_TIERS)}")
-        if "status" in entry and entry["status"] not in VALID_ASSET_STATUSES:
+        if "status" in entry and not _in_enum(entry["status"], VALID_ASSET_STATUSES):
             errors.append(f"{ctx}.status must be one of {sorted(VALID_ASSET_STATUSES)}")
 
         if "quantity" in entry:
@@ -310,7 +314,7 @@ def validate_asset_manifest_dict(
             if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1:
                 errors.append(f"{ctx}.quantity must be an integer >= 1")
 
-        if "characteristics" in entry and entry["characteristics"] is not None:
+        if "characteristics" in entry:
             chars = entry["characteristics"]
             if not isinstance(chars, dict):
                 errors.append(f"{ctx}.characteristics must be a mapping")
@@ -321,7 +325,7 @@ def validate_asset_manifest_dict(
                     elif cv is not None and not _is_non_empty_str(cv):
                         errors.append(f"{ctx}.characteristics.{ck} must be a non-empty string or null")
 
-        if "style" in entry and entry["style"] is not None:
+        if "style" in entry:
             st = entry["style"]
             if not isinstance(st, dict):
                 errors.append(f"{ctx}.style must be a mapping")
@@ -345,7 +349,7 @@ def validate_asset_manifest_dict(
                             if perr:
                                 errors.append(f"{ctx}.style.reference_paths: {perr}")
                 pscope = st.get("permanence_scope", "none")
-                if "permanence_scope" in st and pscope not in VALID_PERMANENCE_SCOPES:
+                if "permanence_scope" in st and not _in_enum(pscope, VALID_PERMANENCE_SCOPES):
                     errors.append(f"{ctx}.style.permanence_scope must be one of {sorted(VALID_PERMANENCE_SCOPES)}")
                 pref = st.get("permanence_ref")
                 if "permanence_ref" in st and pref is not None and not _is_non_empty_str(pref):
@@ -369,11 +373,11 @@ def validate_asset_manifest_dict(
                     for greq in sorted(GEN_OPTION_REQUIRED):
                         if greq not in gopt:
                             errors.append(f"{gctx}: missing required field: {greq}")
-                    if "lane" in gopt and gopt["lane"] not in VALID_ACQUISITION_LANES:
+                    if "lane" in gopt and not _in_enum(gopt["lane"], VALID_ACQUISITION_LANES):
                         errors.append(f"{gctx}.lane must be one of {sorted(VALID_ACQUISITION_LANES)}")
-                    if "feasibility" in gopt and gopt["feasibility"] not in VALID_FEASIBILITIES:
+                    if "feasibility" in gopt and not _in_enum(gopt["feasibility"], VALID_FEASIBILITIES):
                         errors.append(f"{gctx}.feasibility must be one of {sorted(VALID_FEASIBILITIES)}")
-                    if "consistency_risk" in gopt and gopt["consistency_risk"] not in VALID_CONSISTENCY_RISKS:
+                    if "consistency_risk" in gopt and not _in_enum(gopt["consistency_risk"], VALID_CONSISTENCY_RISKS):
                         errors.append(f"{gctx}.consistency_risk must be one of {sorted(VALID_CONSISTENCY_RISKS)}")
                     for gstr in ("estimated_cost_usd", "estimated_effort"):
                         if gstr in gopt and not _is_non_empty_str(gopt[gstr]):
@@ -400,14 +404,14 @@ def validate_asset_manifest_dict(
                     for cstr in ("title", "source", "license"):
                         if cstr in cand and not _is_non_empty_str(cand[cstr]):
                             errors.append(f"{cctx}.{cstr} must be a non-empty string")
-                    if "fit_verdict" in cand and cand["fit_verdict"] not in VALID_FIT_VERDICTS:
+                    if "fit_verdict" in cand and not _in_enum(cand["fit_verdict"], VALID_FIT_VERDICTS):
                         errors.append(f"{cctx}.fit_verdict must be one of {sorted(VALID_FIT_VERDICTS)}")
                     for opt_str in ("url", "price_usd", "adaptation_notes"):
                         if opt_str in cand and cand[opt_str] is not None and not isinstance(cand[opt_str], str):
                             errors.append(f"{cctx}.{opt_str} must be a string or null")
 
         if "selected_lane" in entry and entry["selected_lane"] is not None:
-            if entry["selected_lane"] not in VALID_ACQUISITION_LANES:
+            if not _in_enum(entry["selected_lane"], VALID_ACQUISITION_LANES):
                 errors.append(f"{ctx}.selected_lane must be one of {sorted(VALID_ACQUISITION_LANES)} or null")
 
         if "repo_paths" in entry:
@@ -513,20 +517,33 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
     norm_manifest_rel, manifest_path_err = normalize_repo_path(manifest_rel) if isinstance(manifest_rel, str) else (None, "invalid path")
     if norm_manifest_rel and not manifest_path_err:
         manifest_file = repo / norm_manifest_rel
-        if manifest_file.is_file():
+        if manifest_file.exists() or manifest_file.is_symlink():
             try:
-                m_text = manifest_file.read_text(encoding="utf-8")
-                m_raw = json.loads(m_text) if manifest_file.suffix.lower() == ".json" else parse_yaml(m_text)
-            except (ValueError, json.JSONDecodeError) as exc:
-                errors.append(f"asset manifest ({norm_manifest_rel}) parse error: {exc}")
-            else:
-                m_errs, m_warns = validate_asset_manifest_dict(
-                    m_raw,
-                    expected_project_id=cfg.get("project_id"),
-                    expected_universe=asset_cfg.get("universe_canon_ref"),
+                resolved_manifest = manifest_file.resolve()
+                resolved_manifest.relative_to(repo)
+            except ValueError:
+                errors.append(
+                    f"asset manifest ({norm_manifest_rel}) symlink escapes repository root: {resolved_manifest}"
                 )
-                errors.extend(m_errs)
-                warnings.extend(m_warns)
+            else:
+                if resolved_manifest.is_file():
+                    try:
+                        m_text = resolved_manifest.read_text(encoding="utf-8")
+                        m_raw = (
+                            json.loads(m_text)
+                            if resolved_manifest.suffix.lower() == ".json"
+                            else parse_yaml(m_text)
+                        )
+                    except (ValueError, json.JSONDecodeError) as exc:
+                        errors.append(f"asset manifest ({norm_manifest_rel}) parse error: {exc}")
+                    else:
+                        m_errs, m_warns = validate_asset_manifest_dict(
+                            m_raw,
+                            expected_project_id=cfg.get("project_id"),
+                            expected_universe=asset_cfg.get("universe_canon_ref"),
+                        )
+                        errors.extend(m_errs)
+                        warnings.extend(m_warns)
         elif has_explicit_manifest_path:
             warnings.append(f"asset_profile.manifest_path not found yet: {norm_manifest_rel}")
 
