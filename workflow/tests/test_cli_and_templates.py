@@ -116,6 +116,23 @@ knowledge_index:
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue(json.loads(proc.stdout)["ok"])
 
+    def test_skills_registry_and_role_prompts_are_consistent(self) -> None:
+        from workflow.config_loader import parse_yaml
+
+        registry = parse_yaml((WORKFLOW_ROOT / "skills-registry.yaml").read_text(encoding="utf-8"))
+        skills = registry.get("skills") or []
+        skill_ids = {s["id"] for s in skills}
+        self.assertIn("asset-needs-cataloging", skill_ids)
+        self.assertIn("asset-sourcing-and-vetting", skill_ids)
+        for skill in skills:
+            skill_path = WORKFLOW_ROOT / skill["path"]
+            self.assertTrue(skill_path.is_file(), f"Missing registered skill file: {skill['path']}")
+
+        planner_prompt = (WORKFLOW_ROOT / "workflow" / "agents" / "asset-planner.md").read_text(encoding="utf-8")
+        self.assertIn("memory_core", planner_prompt)
+        self.assertIn("asset-needs-cataloging", planner_prompt)
+        self.assertIn("asset-sourcing-and-vetting", planner_prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
