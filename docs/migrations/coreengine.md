@@ -96,7 +96,7 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 - **Update / Retire:** Reduce `.cursor/rules/coreengine-agentic.mdc` to a 5-line pointer to `AGENTS.md` (or delete it).
 - **Add:** `workflow/project.yaml`, `scripts/workflow.py` (copied from `AgentWorkflowAdaptations/workflow/templates/workflow_run.py`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 In `Separate/`, `scripts/workflow.py` automatically discovers `../AgentWorkflowAdaptations`. For standalone clones / GitHub Actions:
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations

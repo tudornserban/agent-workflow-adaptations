@@ -61,11 +61,28 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: "rational-insanity"
+  engine: "cpp17"
+  preferred_formats:
+    image: "png"
+    audio: "ogg"
+  style_pillars:
+    - "expressive elven-commune visual identity"
+    - "high-contrast silhouette readability"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "indie_lean"
+  custom_asset_classes: ["grove_portraits", "riot_jam_stems"]
 ```
 
 ## 3. `AGENTS.md` Updates
 - Preserve all golden rules: pure simulation in `src/core/` & `src/interfaces/` (zero SDL2/ImGui/FMOD/miniaudio/Win32/POSIX/UE headers); `external/coreengine/` read-only; all RNG via `CoreEngine::DeterministicRNG`; data-driven JSON under `data/`; UE5 portability interfaces (`IRenderPipeline`, `IAudioEngine`, `IInputProvider`, `IEchoStorage`).
 - Replace local `python3 workflow/...` commands with `python3 scripts/workflow.py ...` (including `divergence --manifest workflow/sync/sword-district-watch.yaml`).
+- Include the `## Direct Asset Planning Access (asset-planner)` block from `workflow/templates/AGENTS.game.md` so `asset-planner` can be summoned directly in chat for `M0`–`M4` gap audits and pack vetting.
 - Embed Tudor's verbatim `memory` MCP rule block:
 
 ```markdown
@@ -88,9 +105,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `workflow/orchestrator/`, `workflow/tools/`, `workflow/schemas/`, `workflow/policies/`, `workflow/agents/`, `workflow/tests/`, `workflow/workflow-flags.yaml`, `workflow/README.md`.
 - **Keep:** `workflow/sync/sword-district-watch.yaml`, `workflow/logs/`, `specs/`, `data/`.
-- **Add:** `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

@@ -133,6 +133,34 @@ knowledge_index:
         self.assertIn("asset-needs-cataloging", planner_prompt)
         self.assertIn("asset-sourcing-and-vetting", planner_prompt)
 
+    def test_templates_and_all_migration_plans_use_github_canonical_and_v2_asset_profile(self) -> None:
+        import re
+
+        from workflow.config_loader import parse_yaml
+        from workflow.tools.check_project import validate_project_config_dict
+
+        templates_dir = WORKFLOW_ROOT / "workflow" / "templates"
+        for kind in ("game", "library", "android"):
+            parsed = parse_yaml((templates_dir / f"project.{kind}.yaml").read_text(encoding="utf-8"))
+            self.assertEqual(parsed["git"]["host"], "github", f"{kind} template must default to github")
+            self.assertEqual(parsed["git"]["mr_mode"], "gh_cli", f"{kind} template must default to gh_cli")
+
+        migrations_dir = WORKFLOW_ROOT / "docs" / "migrations"
+        migration_files = sorted(p for p in migrations_dir.glob("*.md") if p.name != "README.md")
+        self.assertEqual(len(migration_files), 10)
+        for mf in migration_files:
+            text = mf.read_text(encoding="utf-8")
+            match = re.search(r"```yaml\n(.*?)\n```", text, flags=re.DOTALL)
+            self.assertIsNotNone(match, f"No starter project.yaml block found in {mf.name}")
+            raw_cfg = parse_yaml(match.group(1))
+            errs = validate_project_config_dict(raw_cfg)
+            self.assertEqual(errs, [], f"Invalid project.yaml in {mf.name}: {errs}")
+            self.assertEqual(raw_cfg["git"]["host"], "github", f"{mf.name} must use host: github")
+            self.assertEqual(raw_cfg["git"]["mr_mode"], "gh_cli", f"{mf.name} must use mr_mode: gh_cli")
+            if raw_cfg["project_type"] == "game":
+                self.assertIn("asset_profile", raw_cfg, f"{mf.name} missing asset_profile")
+                self.assertIn("asset-planner", text, f"{mf.name} missing asset-planner onboarding notes")
+
 
 if __name__ == "__main__":
     unittest.main()

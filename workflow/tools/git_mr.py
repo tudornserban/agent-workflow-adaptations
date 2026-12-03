@@ -95,7 +95,7 @@ def check_git_mr(
         "git_enabled": git_enabled,
         "branch": branch,
         "target_branch": target_branch,
-        "mr_mode": git_cfg.get("mr_mode", "gitlab_push_options"),
+        "mr_mode": git_cfg.get("mr_mode", "gh_cli"),
         "remote": git_cfg.get("remote", "origin"),
         "errors": errors,
     }

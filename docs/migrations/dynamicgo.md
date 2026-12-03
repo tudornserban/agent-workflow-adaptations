@@ -2,7 +2,7 @@
 
 ## 1. Current State Snapshot
 - **Location:** `Separate/GameSeeds/DynamicGO`
-- **Remotes:** GitLab `gamedev4680743/behaviour-machine-games/dynamic-go` (`.gitlab-ci.yml`).
+- **Remotes:** Canonical target GitHub (with legacy GitLab `gamedev4680743/behaviour-machine-games/dynamic-go` as optional mirror).
 - **Current setup:** Hybrid — full V2 (`AGENTS.md` + 26 files in `workflow/` including `workflow/tools/git_mr.py` + `.agent/rules/`) **PLUS** 26 leftover legacy V1 `.cursor/agents/*.md` (19 files), `.cursor/skills/*` (7 skills), and `docs/agents/{AGENTIC_WORKFLOWS.md, AGENTIC_WORKFLOW_REQUESTS.md, agentic-profile.yaml}`.
 - **Stack:** `cpp17`, `coreengine`, `raylib`, `web-ts`, `godot4`.
 
@@ -51,10 +51,10 @@ verification_commands:
   ci_full: "bash tools/run-ci.sh"
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 
@@ -67,11 +67,28 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: null
+  engine: "godot4"
+  preferred_formats:
+    image: "png"
+    audio: "ogg"
+  style_pillars:
+    - "crisp geometric board and stone readability"
+    - "Godot SubViewport deterministic visual export"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "zero_cost_first"
+  custom_asset_classes: ["board_themes", "stone_sets", "ui_sfx"]
 ```
 
 ## 3. `AGENTS.md` Updates
 - Preserve all golden rules: headless simulation hygiene (`-DDYNAMICGO_BUILD_RAYLIB_CLIENT=OFF`, zero `raylib.h` in `src/`, `src/ai/`, `src/server/`); `GameStateSerializer.cpp` ↔ `client/src/types.ts` ↔ `godot-client/` wire parity verified by `python3 tools/contract-check.py`; `HELP.md` & `RULES_LINES` in `src/Renderer.cpp` synced on gameplay/control/preset changes; fold `REQ-20260403-01` (keep `docs/user/player-guide.md` updated on gameplay/UI changes) into `AGENTS.md`.
 - Extract any live deploy-host facts from `.cursor/agents/infra-agent.md` into `docs/ci/` or a short `workflow/agents/infra.md` addendum before deleting `.cursor/agents/`.
+- Include the `## Direct Asset Planning Access (asset-planner)` block from `workflow/templates/AGENTS.game.md` so `asset-planner` can be summoned directly in chat for `M0`–`M4` gap audits and pack vetting.
 - Embed Tudor's verbatim `memory` MCP rule block:
 
 ```markdown
@@ -94,9 +111,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `workflow/{orchestrator,tools,schemas,policies,agents,tests,workflow-flags.yaml,README.md}`, `.cursor/agents/` (19 files), `.cursor/skills/` (7 skills), `docs/agents/{AGENTIC_WORKFLOWS.md,agentic-profile.yaml}`.
 - **Keep:** `workflow/logs/`, `.agent/rules/maintain-help-manual.md`, `godot-client/tools/visual_asset_export/`, `tools/contract-check.py`, `tools/run-ci.sh`, `docs/user/player-guide.md`.
-- **Add:** `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

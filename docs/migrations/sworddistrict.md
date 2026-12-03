@@ -2,7 +2,7 @@
 
 ## 1. Current State Snapshot
 - **Location:** `Separate/GameSeeds/SwordDistrict`
-- **Remotes:** GitLab `gamedev4680743/behaviour-machine-games/sword-district` (`.gitlab-ci.yml`).
+- **Remotes:** Canonical target GitHub (with legacy GitLab `gamedev4680743/behaviour-machine-games/sword-district` as optional mirror).
 - **Current setup:** Legacy V1 Cursor + V1 orchestrator — no `AGENTS.md`, no `workflow/`. Contains 22 `.cursor/agents/*.md`, 3 `.cursor/rules/sworddistrict-*.mdc`, 1 `.cursor/skills/sworddistrict-naming-conventions/`, `docs/agents/{AGENT_CONFIGURATION.md, AGENT_RULES_AND_SKILLS.md}`, and `orchestrator/{mvp_orchestrator.py, README.md}`.
 - **Stack:** `godot4`, `gdscript`, `cpp17`, `coreengine` (`project.godot` at repo root + `src_cpp/` & `tests_cpp/` with flat C FFI `src_cpp/ffi/sd_c_api.h` + GUT tests in `tests/`).
 
@@ -45,10 +45,10 @@ verification_commands:
   godot_gut: "godot --headless --path . -s addons/gut/gut_cmdln.gd -gdir=res://tests/ -gprefix=test_ -gsuffix=.gd -gexit"
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 
@@ -61,10 +61,27 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: null
+  engine: "godot4"
+  preferred_formats:
+    image: "png"
+    audio: "ogg"
+    video: "ogv"
+  style_pillars:
+    - "noir hand-painted contrast and crisp martial silhouettes"
+    - "dual-coded stance and combat readability"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "indie_lean"
+  custom_asset_classes: ["duelist_sprites", "stance_icons", "blade_sfx"]
 ```
 
 ## 3. New Root `AGENTS.md` Structure
-- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md`.
+- Start from `AgentWorkflowAdaptations/workflow/templates/AGENTS.game.md` (which already includes the `## Direct Asset Planning Access (asset-planner)` block for `M0`–`M4` gap audits and pack vetting).
 - Fold rules from `.cursor/rules/sworddistrict-design-specs.mdc` and `sworddistrict-godot-implementation.mdc`: pure C++ core in `src_cpp/core/` (note: watched upstream by `RiotJam`!) behind `src_cpp/ffi/sd_c_api.h`; Godot 4.4 GDScript conventions & `GL Compatibility` renderer (`project.godot` at root); `.tres` combat/form data in `data/`, `COMPENDIUM_OF_FORMS.md`, `GAME_DESIGN.md`, `WORLDBUILDING.md`; noir hand-painted art direction.
 - Include Tudor's verbatim `memory` MCP rule block:
 
@@ -88,9 +105,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `orchestrator/mvp_orchestrator.py`, `orchestrator/README.md`, `docs/agents/`, `.cursor/agents/` (22 files), `.cursor/skills/`, `.cursor/rules/sworddistrict-agent-hub.mdc` (and retire the other two `.mdc` rules after folding into `AGENTS.md`).
 - **Keep:** `COMPENDIUM_OF_FORMS.md`, `GAME_DESIGN.md`, `WORLDBUILDING.md`, `data/`, `src_cpp/`, `tests_cpp/`, `tests/`.
-- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `AGENTS.md`, `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

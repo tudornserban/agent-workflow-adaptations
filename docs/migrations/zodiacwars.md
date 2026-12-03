@@ -2,7 +2,7 @@
 
 ## 1. Current State Snapshot
 - **Location:** `Separate/GameSeeds/ZodiacWars`
-- **Remotes:** GitLab `gamedev4680743/behaviour-machine-games/zodiac-wars` (`.gitlab-ci.yml`).
+- **Remotes:** Canonical target GitHub (with legacy GitLab `gamedev4680743/behaviour-machine-games/zodiac-wars` as optional mirror).
 - **Current setup:** Hybrid — V2 (`AGENTS.md` + 25 files in `workflow/`) **PLUS** leftover V1 `.cursor/agents/` (15 files) and `.cursor/skills/` (7 skills).
 - **Stack:** `cpp17`, `coreengine`, `raylib`, `godot4`.
 
@@ -46,10 +46,10 @@ verification_commands:
   unit_tests: "ctest --test-dir build --output-on-failure"
 
 git:
-  host: gitlab
+  host: github
   remote: origin
   target_branch: main
-  mr_mode: gitlab_push_options
+  mr_mode: gh_cli
   require_feature_branch: true
   chain_branch_allowed: true
 
@@ -62,11 +62,29 @@ preference_memory:
   mcp_server: "memory"
   auto_resolve_confidence_threshold: 0.85
   escalate_domains: ["security", "breaking_api", "destructive_git"]
+
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: null
+  universe_canon_ref: "zodiac-military"
+  engine: "godot4"
+  preferred_formats:
+    image: "png"
+    model_3d: "glb"
+    audio: "ogg"
+  style_pillars:
+    - "Zodiac Military shared-universe silhouette canon"
+    - "dual-coded faction readability independent of color"
+  allowed_licenses: ["CC0", "MIT", "OFL", "CC-BY-4.0", "Royalty-Free Commercial"]
+  disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
+  budget_posture: "indie_lean"
+  custom_asset_classes: ["unit_sprites", "faction_emblems", "battlefield_tiles"]
 ```
 
 ## 3. `AGENTS.md` Updates
 - Preserve all golden rules: headless C++17 simulation in `src/` free of Raylib/Godot/OS deps; `cmake/CoreEngine.cmake` is the CoreEngine pin authority; `client/` is canonical Pattern B Godot 4.4 client (`SnapshotPoller.gd`) with native protocol bridge in `tools/`; deterministic seed/step simulation; team readability independent of faction colors; never claim planned faction perks as implemented without code evidence; shared *Zodiac Military* universe permanence with `AscendantExpanse`.
 - Point workflow commands at `python3 scripts/workflow.py ...`.
+- Include the `## Direct Asset Planning Access (asset-planner)` block from `workflow/templates/AGENTS.game.md` so `asset-planner` can be summoned directly in chat for `M0`–`M4` gap audits and pack vetting.
 - Embed Tudor's verbatim `memory` MCP rule block:
 
 ```markdown
@@ -89,9 +107,9 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 ## 4. Delete vs. Keep
 - **Delete:** `workflow/{orchestrator,tools,schemas,policies,agents,tests,workflow-flags.yaml,README.md}`, `.cursor/agents/` (15 files), `.cursor/skills/` (7 skills — extract any canonical faction/balance constants into `docs/design/` first if not already present).
 - **Keep:** `workflow/logs/`, `cmake/CoreEngine.cmake`, `docs/design/`, `specs/`.
-- **Add:** `workflow/project.yaml`, `scripts/workflow.py`.
+- **Add:** `workflow/project.yaml`, `scripts/workflow.py`, `docs/art/asset-manifest.yaml` (copied from `workflow/templates/asset-manifest.yaml`).
 
-## 5. Standalone CI & Public GitHub Mirror Wiring
+## 5. Canonical GitHub Repo & Standalone CI Wiring
 ```bash
 git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations
 ```

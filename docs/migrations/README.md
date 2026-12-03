@@ -1,10 +1,10 @@
 # Consumer Repository Migration Plans (`docs/migrations/`)
 
-Master rollout tracker for adopting the unified V2 workflow engine across `CoreEngine` and all 9 `GameSeeds` repositories (plus a bonus Android pointer for `Apps/MouthPiece`).
+Master rollout tracker for adopting the unified V2 workflow engine — including GitHub as canonical single source of truth (`host: github`, `mr_mode: gh_cli`) and the upstream `asset-planner` / `asset_profile` / `docs/art/asset-manifest.yaml` workflow — across `CoreEngine` and all 9 `GameSeeds` repositories (plus a bonus Android pointer for `Apps/MouthPiece`).
 
-## Public Mirror & Bootstrap Wiring
+## Canonical GitHub Repo & Bootstrap Wiring
 
-All standalone clones and CI runners resolve `AgentWorkflowAdaptations` via:
+GitHub (`https://github.com/tudornserban/agent-workflow-adaptations.git`) is the canonical single source of truth for `AgentWorkflowAdaptations` (with GitLab kept as an optional mirror). All standalone clones and CI runners resolve it via:
 - **Submodule option:** `git submodule add https://github.com/tudornserban/agent-workflow-adaptations.git external/AgentWorkflowAdaptations`
 - **Lockfile bootstrap option:** Copy `workflow/templates/workflow_run.py` to `scripts/workflow.py`, add `workflow/workflow.lock.json` pointing to `https://github.com/tudornserban/agent-workflow-adaptations.git`, and run `python3 scripts/workflow.py --bootstrap check-project`.
 - **Umbrella `Separate/` workspace:** Works automatically with zero extra setup via `../../AgentWorkflowAdaptations` (games) or `../AgentWorkflowAdaptations` (`CoreEngine`).
