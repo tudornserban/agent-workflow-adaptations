@@ -1,39 +1,77 @@
 # Asset Production Workflow (V2 — Late-2026)
 
-Streamlined, capability-first V2 playbook for game and app assets (**outside the automated coding loop**). Preserves every proven pillar — parallel pre-loop gates, Style Compliance, Dual-Level Character Permanence, Class-Level Cost Analysis with Tier-0 fallback, Stylised 2D Cutscene Patterns A–G, and engine-native export — while collapsing legacy micro-agent bureaucracy into **one `creative-producer` role**, **3 streamlined artifacts**, and **on-demand medium skills**.
+Streamlined, capability-first V2 playbook for game and app assets (**outside the automated coding loop**). Preserves every proven pillar — parallel pre-loop gates, Style Compliance, Dual-Level Character Permanence, Class-Level Cost Analysis with Tier-0 fallback, Stylised 2D Cutscene Patterns A–G, and engine-native export — using **two complementary upstream roles** (`asset-planner` for strategy/cataloging/scouting and `creative-producer` for hands-on production/QA), a **schema-backed YAML asset manifest**, and **on-demand skills**.
 
-## 1. Parallel Pre-Loop Architecture
-
-Asset production runs in parallel with engineering and unlocks `workflow/project.yaml:creative_gates` (`visual_assets_ready`, `audio_assets_ready`, `anim_brief_accepted`):
+## 1. Two-Role Upstream Architecture (Outside the 6+2 Coding Loop)
 
 ```text
-1. Asset Brief  ──►  2. Class Plan & Cost Analysis  ──►  Pilot (1-3 assets)
-                                                               │
-                                                [Style & Permanence Gate]
-                                                               │
-                                                               ▼
-                     3. Delivery & Gate Record  ◄──  Batch Production
+[designer]                                   GDD, mechanics, balance, KB
+     │                                       gate: mechanic_spec_accepted
+     ▼
+[asset-planner]  (docs-only)                 Living Asset Manifest (docs/art/asset-manifest.yaml):
+     │  ▲                                    M0–M4 tiers, specs, style, gen cost,
+     │  │  Direct chat queries anytime:      ready-made recs, gap audits & bundle vetting
+     │  │   • "What's still missing?"        optional gate: asset_manifest_ready
+     ▼  │  (status/paths updated on delivery)
+[creative-producer]                          Batch production (3 streamlined artifacts):
+     │                                       1. Asset Brief -> 2. Class Plan & Cost Analysis
+     │                                       -> Pilot (1-3) -> [Style & Permanence Gate]
+     │                                       -> Batch -> 3. Delivery & Gate Record (assets/)
+     │                                       gates: visual_assets_ready, audio_assets_ready,
+     │                                              anim_brief_accepted
+     ▼
+ENGINEERING LOOP (6+2 FSM: coordinator -> planner -> implementer -> reviewer)
 ```
 
+- **`asset-planner`** ([role prompt](workflow/agents/asset-planner.md)) is strictly docs-only (`docs/art/`, `docs/asset-briefs/`) and loads on-demand skills:
+  - [`asset-needs-cataloging`](skills/asset-needs-cataloging/SKILL.md) — `M0`–`M4` milestone tiers, manifest dossier rules, multi-option generation feasibility & cost estimates, missing-asset gap audits, and handoffs to `creative-producer`.
+  - [`asset-sourcing-and-vetting`](skills/asset-sourcing-and-vetting/SKILL.md) — ready-made/stock asset landscape, license & engine-lock risk matrix, and 6-step ad-hoc bundle vetting rubric.
+- **`creative-producer`** ([role prompt](workflow/agents/creative-producer.md)) pulls scoped `asset_class` batches from `docs/art/asset-manifest.yaml` (or runs standalone on fast-path single assets) and loads:
+  - [`creative-asset-production`](skills/creative-asset-production/SKILL.md) + [`asset-quality-and-permanence`](skills/asset-quality-and-permanence/SKILL.md) plus only the needed medium skill:
+    - [`visual-and-gui-assets`](skills/visual-and-gui-assets/SKILL.md)
+    - [`3d-and-animation-assets`](skills/3d-and-animation-assets/SKILL.md)
+    - [`audio-and-cutscene-assets`](skills/audio-and-cutscene-assets/SKILL.md)
 - **Fast-path shortcut:** Single small assets (e.g., 1 icon, 1 SFX, 1 UI patch) may combine Brief + Class Plan into a single short note while still passing Tier-1 technical checks and Tier-2 style checks.
-- **Role & Skills:** `creative-producer` loads [`creative-asset-production`](skills/creative-asset-production/SKILL.md) + [`asset-quality-and-permanence`](skills/asset-quality-and-permanence/SKILL.md) plus only the needed medium skill:
-  - [`visual-and-gui-assets`](skills/visual-and-gui-assets/SKILL.md)
-  - [`3d-and-animation-assets`](skills/3d-and-animation-assets/SKILL.md)
-  - [`audio-and-cutscene-assets`](skills/audio-and-cutscene-assets/SKILL.md)
 
-## 2. Capability-First Acquisition Lanes (Late-2026)
+### Standard Milestone Tiers (`M0`–`M4`)
+- **`M0` — Prototype / Greybox:** Minimal placeholders/silhouettes so engineering proves mechanics immediately.
+- **`M1` — Vertical Slice:** Representative final-bar assets for one complete playable loop.
+- **`M2` — Production / MVP:** Full required content set to ship the game.
+- **`M3` — Polish:** Optional high-value juice (extra animation/SFX variants, adaptive stems, VFX).
+- **`M4` — Stretch:** Nice-to-have / post-launch extras (cosmetics, skins, bonus cutscenes, DLC).
+
+## 2. Adapting to a Specific Game (4-Step Checklist)
+
+Consumer game repositories specialize `asset-planner` declaratively with **zero duplicated engine code**:
+
+1. **Add `asset_profile:` to `<repo>/workflow/project.yaml`** (see [`workflow/templates/project.game.yaml`](workflow/templates/project.game.yaml)): configure `manifest_path`, `art_bible_path`, `universe_canon_ref`, `engine`, `preferred_formats`, `style_pillars`, `allowed_licenses`, `disallowed_licenses`, `budget_posture`, and optional `custom_asset_classes`. *(Keep `target_milestone` exclusively in `docs/art/asset-manifest.yaml` so `asset-planner` never drifts against read-only `project.yaml`.)*
+2. **Initialize `<repo>/docs/art/asset-manifest.yaml`** by copying [`workflow/templates/asset-manifest.yaml`](workflow/templates/asset-manifest.yaml) and setting `project_id`, `project_name`, `universe`, and `target_milestone` (validated against [`workflow/schemas/asset-manifest.schema.json`](workflow/schemas/asset-manifest.schema.json)).
+3. **Optional per-game role addendum (`<repo>/workflow/agents/asset-planner.md`):** Add only when a title has specialized rules beyond YAML (e.g., faction visual taxonomies, custom engine import quirks, or shared-universe anchor links).
+4. **Enable direct chat access & verify:** Include the `## Direct Asset Planning Access` block from [`workflow/templates/AGENTS.game.md`](workflow/templates/AGENTS.game.md) in `<repo>/AGENTS.md` and run `python3 scripts/workflow.py check-project` (optionally add `"asset_manifest_ready"` to `creative_gates`).
+
+## 3. Direct Conversational Access (Any IDE)
+
+In Antigravity, Claude Code, Codex, Cursor, or Windsurf, summon `asset-planner` directly in chat whenever needed:
+- **Catalog / refresh:** *"As `asset-planner`, audit our design docs and update `docs/art/asset-manifest.yaml`."*
+- **Gap check:** *"As `asset-planner`, what assets are we still missing for M1 (Vertical Slice)?"*
+- **External pack / bundle vetting:** *"As `asset-planner`, is this asset/bundle usable in our project? [URL / pack description / local folder]"*
+
+For future cross-game vector DB & memory-system ingestion of these manifests, see [`docs/ASSET_MEMORY_VECTOR_DB_ROADMAP.md`](docs/ASSET_MEMORY_VECTOR_DB_ROADMAP.md).
+
+## 4. Capability-First Acquisition Lanes (Late-2026)
 
 Choose acquisition by **capability lane**, not vendor lock-in. Tools listed below are late-2026 examples that evolve over time:
 
 | Capability Lane | Best For | Late-2026 Examples (Non-Binding) |
-|-----------------|----------|----------------------------------|
+|---|---|---|
 | **Tier-0 Engine-Native / Procedural** | Prototypes, UI themes, deterministic silhouettes, Godot viewport export (see [ADR 2026-03-20](docs/adr/2026-03-20-godot-visual-export-dynamicgo.md)) | Godot 4 `SubViewport` / shader export, SVG/Canvas, Blender procedural nodes |
+| **Ready-Made / Stock Libraries** | Fast commercial-safe UI, props, PBR materials, SFX/foley, modular kits | CC0 libraries (Kenney, Poly Haven, AmbientCG, Quaternius, Freesound CC0), verified commercial packs (itch.io, Fab, Godot Asset Library, Ovani, Sonniss) |
 | **Multimodal Image Gen & Multi-Reference Editing** | Style-locked 2D sprites, portraits, tilesets, consistent character turnarounds | Native multi-reference multimodal frontier image models, Flux / ComfyUI open-weight local LoRA pipelines |
 | **Image-to-3D + Automated Cleanup** | Props, vehicles, modular environments, rigged characters | Modern image-to-3D generators + auto-rigging + Blender CLI / MCP retopology & UV bake |
 | **Modern Audio, Stems & Expressive Voice** | Looping BGM stems, procedural/layered SFX, expressive dialogue | Stem-aware music generators, foley/SFX models, expressive TTS + DAW/FFmpeg loudness normalization |
 | **Stylised 2D Cutscenes (Patterns A–G) & Video** | Narrative beats, trailers, animated splash screens | Patterns A–G (Ken Burns, parallax layers, comic panels, motion-rigged portraits, animated sprites, hybrid video-to-stylised) + modern image-to-video (e.g. Wan/Veo-class) |
 
-## 3. Core Quality Pillars
+## 5. Core Quality Pillars
 
 1. **Class-Level Cost Analysis & Tier-0 Fallback:** Group assets by class (e.g., *24 unit portraits*, *12 combat SFX*). Estimate time/API cost per class before batching; always define a **Tier-0 zero-cost fallback** so engineering is never blocked on art.
 2. **Tier-1 Technical Gate (Automated):** Format, dimensions/power-of-two, alpha cleanliness, polycount/LODs, LUFS loudness (`-14` to `-16 LUFS` music, `-1 dBTP` ceiling), naming conventions, and license provenance.

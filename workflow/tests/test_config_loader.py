@@ -189,6 +189,80 @@ access_overrides:
             self.assertFalse(bad_audit["ok"])
             self.assertTrue(bad_audit["errors"])
 
+    def test_asset_profile_defaults_and_validation(self) -> None:
+        from workflow.tools.check_project import audit_project, validate_project_config_dict
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "ProfileGame"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "AGENTS.md").write_text("# AGENTS\nCall memory_core.\n", encoding="utf-8")
+            (repo / "workflow" / "project.yaml").write_text(
+                """
+schema_version: 2
+project_id: profile-game
+project_name: "Profile Game"
+project_type: game
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  art_bible_path: "docs/art/art-bible.md"
+  universe_canon_ref: "zodiac-military"
+  engine: "godot4"
+  preferred_formats:
+    image: "png"
+    model_3d: "glb"
+    audio: "ogg"
+  style_pillars: ["high-contrast silhouette"]
+  allowed_licenses: ["CC0", "MIT"]
+  disallowed_licenses: ["CC-BY-NC"]
+  budget_posture: "zero_cost_first"
+  custom_asset_classes: ["unit_portraits"]
+""",
+                encoding="utf-8",
+            )
+            cfg = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertEqual(cfg["asset_profile"]["engine"], "godot4")
+            self.assertEqual(cfg["asset_profile"]["budget_posture"], "zero_cost_first")
+            self.assertEqual(cfg["asset_profile"]["preferred_formats"]["audio"], "ogg")
+
+            audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertTrue(audit["ok"], audit)
+
+        # Reject target_milestone (single source of truth is asset-manifest.yaml), bad budget_posture, and traversal paths
+        bad_raw = {
+            "schema_version": 2,
+            "project_id": "g",
+            "project_name": "G",
+            "project_type": "game",
+            "asset_profile": {
+                "target_milestone": "M1",
+                "budget_posture": "unlimited_aaa",
+                "manifest_path": "../escape.yaml",
+                "art_bible_path": "/abs/bible.md",
+            },
+        }
+        errs = validate_project_config_dict(bad_raw)
+        self.assertTrue(any("target_milestone" in e for e in errs), errs)
+        self.assertTrue(any("budget_posture" in e for e in errs), errs)
+        self.assertTrue(any("manifest_path" in e for e in errs), errs)
+        self.assertTrue(any("art_bible_path" in e for e in errs), errs)
+
+        # Unhashable list/dict enum values in project config must return errors rather than raising TypeError
+        unhashable_raw = {
+            "schema_version": 2,
+            "project_id": "g",
+            "project_name": "G",
+            "project_type": ["game"],
+            "maturity_tier": {"t": "T2"},
+            "git": {"host": ["github"], "mr_mode": {}},
+            "asset_profile": {"budget_posture": ["indie_lean"]},
+        }
+        u_errs = validate_project_config_dict(unhashable_raw)
+        self.assertTrue(any("project_type" in e for e in u_errs), u_errs)
+        self.assertTrue(any("maturity_tier" in e for e in u_errs), u_errs)
+        self.assertTrue(any("git.host" in e for e in u_errs), u_errs)
+        self.assertTrue(any("git.mr_mode" in e for e in u_errs), u_errs)
+        self.assertTrue(any("budget_posture" in e for e in u_errs), u_errs)
+
 
 if __name__ == "__main__":
     unittest.main()

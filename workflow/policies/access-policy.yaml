@@ -31,6 +31,11 @@ roles:
     can_read: ["*"]
     can_write: ["docs/strategic/", "docs/design/", "docs/epics/", "docs/user/", "balance/"]
     forbidden_write: ["src/", "core/", "Source/", "app/src/"]
+  asset-planner:
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["docs/art/", "docs/asset-briefs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "data/", "CMakeLists.txt"]
   creative-producer:
     default_tier: balanced
     can_read: ["*"]

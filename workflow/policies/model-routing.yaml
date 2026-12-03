@@ -23,6 +23,7 @@ role_minimum_tier:
   implementer: fast
   reviewer: reasoning
   designer: balanced
+  asset-planner: balanced
   creative-producer: balanced
   infra: balanced
   workflow-architect: reasoning

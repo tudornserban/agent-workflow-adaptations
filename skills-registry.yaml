@@ -7,6 +7,16 @@ skills:
     tier_min: T1
     consumers: ["coordinator", "planner", "implementer", "reviewer"]
     triggers: ["feature implementation", "bugfix", "module task", "MR delivery"]
+  - id: asset-needs-cataloging
+    path: "skills/asset-needs-cataloging/SKILL.md"
+    tier_min: T1
+    consumers: ["asset-planner", "designer", "creative-producer"]
+    triggers: ["asset manifest", "asset needs", "missing assets", "milestone asset tiers", "asset gap audit", "asset cost estimate"]
+  - id: asset-sourcing-and-vetting
+    path: "skills/asset-sourcing-and-vetting/SKILL.md"
+    tier_min: T1
+    consumers: ["asset-planner", "creative-producer"]
+    triggers: ["ready-made assets", "asset store", "bundle evaluation", "pack usability", "asset license", "stock assets"]
   - id: creative-asset-production
     path: "skills/creative-asset-production/SKILL.md"
     tier_min: T1
@@ -15,7 +25,7 @@ skills:
   - id: asset-quality-and-permanence
     path: "skills/asset-quality-and-permanence/SKILL.md"
     tier_min: T1
-    consumers: ["creative-producer", "reviewer"]
+    consumers: ["creative-producer", "asset-planner", "reviewer"]
     triggers: ["asset quality gate", "style compliance", "character permanence"]
   - id: visual-and-gui-assets
     path: "skills/visual-and-gui-assets/SKILL.md"
@@ -40,5 +50,5 @@ skills:
   - id: recommendation-with-confidence
     path: "skills/recommendation-with-confidence/SKILL.md"
     tier_min: T2
-    consumers: ["designer", "planner", "coordinator", "creative-producer", "workflow-architect"]
+    consumers: ["designer", "planner", "coordinator", "asset-planner", "creative-producer", "workflow-architect"]
     triggers: ["design choice", "tradeoff", "taste_rank", "preference memory"]

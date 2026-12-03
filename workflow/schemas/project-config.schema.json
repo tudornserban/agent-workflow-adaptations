@@ -111,6 +111,25 @@
     "upstream_watches": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
+    },
+    "asset_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manifest_path": { "type": "string", "minLength": 1 },
+        "art_bible_path": { "type": ["string", "null"] },
+        "universe_canon_ref": { "type": ["string", "null"] },
+        "engine": { "type": ["string", "null"] },
+        "preferred_formats": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "style_pillars": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "allowed_licenses": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "disallowed_licenses": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "budget_posture": { "type": "string", "enum": ["zero_cost_first", "indie_lean", "commercial_custom"] },
+        "custom_asset_classes": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
     }
   }
 }

@@ -2,7 +2,7 @@
 
 Canonical V2 engineering playbook for **GameSeeds** games (`project_type: game`) and **CoreEngine** (`project_type: library`), powered by [`workflow/`](workflow/README.md).
 
-## 1. Unified 6+2 FSM & 8 Roles
+## 1. Unified 6+2 FSM & 9 Roles
 
 All engineering features flow through one deterministic state machine (`workflow/orchestrator/state_machine.py`):
 
@@ -16,7 +16,7 @@ PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_REA
 
 | Layer | Roles | Purpose |
 |-------|-------|---------|
-| **Upstream (outside loop)** | `designer`, `creative-producer` | GDD/mechanic specs, balance tables, L0–L3 KB, visual/audio/3D/cutscene assets; unlock `creative_gates`. |
+| **Upstream (outside loop)** | `designer`, `asset-planner`, `creative-producer` | GDD/mechanic specs & L0–L3 KB (`designer`); game-wide M0–M4 `docs/art/asset-manifest.yaml`, scouting, gap audits & bundle vetting (`asset-planner`, optional `asset_manifest_ready` gate); hands-on 2D/3D/audio/cutscene production (`creative-producer`); unlock `creative_gates`. |
 | **Engineering loop** | `coordinator`, `planner`, `implementer`, `reviewer` | Scoped `TaskHandoff` → micro-TDD → verification → isolated `ReviewHandoff`. |
 | **Platform & Meta** | `infra`, `workflow-architect` | CMake/UBT/Godot/CI/submodules, `workflow/project.yaml` alignment. |
 

@@ -31,3 +31,19 @@ This repository consumes the canonical V2 workflow engine from `AgentWorkflowAda
 1. Keep core simulation deterministic and free of rendering/UI/OS headers.
 2. Never modify protected dependency trees listed in `workflow/project.yaml:protected_write_prefixes`.
 3. Honor `GIT_ENABLED` (env + global `AgentWorkflowAdaptations/workflow-flags.yaml` + `workflow/project.yaml:flags`) before any mutating Git command.
+
+## Direct Asset Planning Access (`asset-planner`)
+
+When addressed as `asset-planner` — or asked about this game's asset needs, missing assets, or whether an external asset/bundle is usable — adopt the upstream `asset-planner` role immediately (docs-only, outside the 6+2 coding loop) by loading:
+
+1. `<workflow_root>/workflow/agents/asset-planner.md`
+2. `<repo>/workflow/agents/asset-planner.md` (if present)
+3. `<repo>/workflow/project.yaml` (`asset_profile`) + `art_bible_path` (if present)
+4. `<repo>/docs/art/asset-manifest.yaml` (if present)
+5. Relevant on-demand skill(s) from `<workflow_root>/skills/`: `asset-needs-cataloging` and/or `asset-sourcing-and-vetting`
+6. Personal memory via `memory` MCP (`memory_core`, `memory_search`, `taste_profile("VIS")` / `taste_profile("AUDIO")`)
+
+Example direct chat triggers:
+- *"As `asset-planner`, audit our design docs and update `docs/art/asset-manifest.yaml`."*
+- *"As `asset-planner`, what assets are we still missing for M1 (Vertical Slice)?"*
+- *"As `asset-planner`, is this asset/bundle usable in our project? [URL / pack description / local folder]"*

@@ -74,10 +74,20 @@ knowledge_index:
                 agents_text = (templates_dir / f"AGENTS.{kind}.md").read_text(encoding="utf-8")
                 self.assertIn('## Personal memory (MCP server "memory")', agents_text)
                 self.assertIn("memory_core", agents_text)
+                if kind == "game":
+                    self.assertIn("asset-planner", agents_text)
+                    self.assertIn("docs/art/asset-manifest.yaml", agents_text)
+                    (repo / "docs" / "art").mkdir(parents=True)
+                    (repo / "docs" / "art" / "asset-manifest.yaml").write_text(
+                        (templates_dir / "asset-manifest.yaml").read_text(encoding="utf-8"),
+                        encoding="utf-8",
+                    )
                 (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
 
                 audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
                 self.assertTrue(audit["ok"], f"{kind} template audit failed: {audit}")
+                if kind == "game":
+                    self.assertEqual(audit["warnings"], [], f"game template audit had warnings: {audit}")
 
     def test_workflow_run_launcher_forwards_cli(self) -> None:
         launcher = WORKFLOW_ROOT / "workflow" / "templates" / "workflow_run.py"
@@ -105,6 +115,23 @@ knowledge_index:
             )
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue(json.loads(proc.stdout)["ok"])
+
+    def test_skills_registry_and_role_prompts_are_consistent(self) -> None:
+        from workflow.config_loader import parse_yaml
+
+        registry = parse_yaml((WORKFLOW_ROOT / "skills-registry.yaml").read_text(encoding="utf-8"))
+        skills = registry.get("skills") or []
+        skill_ids = {s["id"] for s in skills}
+        self.assertIn("asset-needs-cataloging", skill_ids)
+        self.assertIn("asset-sourcing-and-vetting", skill_ids)
+        for skill in skills:
+            skill_path = WORKFLOW_ROOT / skill["path"]
+            self.assertTrue(skill_path.is_file(), f"Missing registered skill file: {skill['path']}")
+
+        planner_prompt = (WORKFLOW_ROOT / "workflow" / "agents" / "asset-planner.md").read_text(encoding="utf-8")
+        self.assertIn("memory_core", planner_prompt)
+        self.assertIn("asset-needs-cataloging", planner_prompt)
+        self.assertIn("asset-sourcing-and-vetting", planner_prompt)
 
 
 if __name__ == "__main__":
