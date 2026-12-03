@@ -11,11 +11,11 @@ Works identically across **Antigravity, Claude Code, Codex, Cursor, Windsurf**, 
   - `workflow/config_loader.py` — Stdlib YAML/JSON parser, path discovery, `project_type` presets (`game`, `library`, `android`), and fail-safe `GIT_ENABLED` AND-gate.
   - `workflow/orchestrator/state_machine.py` — Deterministic 6+2 FSM (`PREFLIGHT → SPEC_READY → IMPLEMENTING → VERIFYING → REVIEWING → FEATURE_READY`, plus `DEBUGGING` and `ESCALATED`), `module_workflow` gating, and automatic `high_confirmation_paths` tier escalation.
   - `workflow/tools/` — `validate_handoff.py`, `evaluate_runs.py` (single-repo & portfolio `--workspace-root`), `build_knowledge_index.py`, `git_mr.py` (GitLab & GitHub), `check_upstream_divergence.py`, `check_project.py`.
-  - `workflow/agents/` — 8 lean, IDE-agnostic canonical role prompts (`coordinator`, `planner`, `implementer`, `reviewer`, `designer`, `creative-producer`, `infra`, `workflow-architect`).
-  - `workflow/schemas/` & `workflow/policies/` — V2 JSON schemas (`TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, `AgentRunTelemetry`, `project-config`) and abstract capability-tier routing/pricing policies.
-  - `workflow/templates/` — Ready-to-copy `workflow_run.py` launcher, `AGENTS.{game,library,android}.md`, and `project.{game,library,android}.yaml`.
-- **Domain Playbooks:** [`GAME_DEV_WORKFLOW.md`](GAME_DEV_WORKFLOW.md), [`ANDROID_APP_WORKFLOW.md`](ANDROID_APP_WORKFLOW.md), [`ASSET_PRODUCTION_WORKFLOW.md`](ASSET_PRODUCTION_WORKFLOW.md).
-- **8 Late-2026 Skills (`skills/` + `skills-registry.yaml`):** Composable engineering, asset production, quality/permanence, KB management, and `memory`-MCP-backed confidence recommendations.
+  - `workflow/agents/` — 9 lean, IDE-agnostic canonical role prompts (`coordinator`, `planner`, `implementer`, `reviewer`, `designer`, `asset-planner`, `creative-producer`, `infra`, `workflow-architect`).
+  - `workflow/schemas/` & `workflow/policies/` — V2 JSON schemas (`TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, `AgentRunTelemetry`, `project-config`, `asset-manifest`) and abstract capability-tier routing/pricing policies.
+  - `workflow/templates/` — Ready-to-copy `workflow_run.py` launcher, `AGENTS.{game,library,android}.md`, `project.{game,library,android}.yaml`, and `asset-manifest.yaml`.
+- **Domain Playbooks:** [`GAME_DEV_WORKFLOW.md`](GAME_DEV_WORKFLOW.md), [`ANDROID_APP_WORKFLOW.md`](ANDROID_APP_WORKFLOW.md), [`ASSET_PRODUCTION_WORKFLOW.md`](ASSET_PRODUCTION_WORKFLOW.md) (plus future cross-game vector-DB asset roadmap [`docs/ASSET_MEMORY_VECTOR_DB_ROADMAP.md`](docs/ASSET_MEMORY_VECTOR_DB_ROADMAP.md)).
+- **10 Late-2026 Skills (`skills/` + `skills-registry.yaml`):** Composable engineering, asset cataloging/sourcing, asset production, quality/permanence, KB management, and `memory`-MCP-backed confidence recommendations.
 - **V2 MCP Server (`mcp/workspace_agent_mcp/`):** Exposes read-only and role-gated V2 workflow/KB/profiler tools directly on top of `workflow/`.
 - **Consumer Migration Plans (`docs/migrations/`):** Concrete migration guides and ready-to-copy `workflow/project.yaml` configs for `CoreEngine` and all 9 `GameSeeds` games (plus an Android pointer for `Apps/MouthPiece`).
 
