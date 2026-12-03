@@ -1,0 +1,101 @@
+# Living Game Asset Needs & Sourcing Manifest (V1)
+# Keep strings single-line (no YAML | or > block scalars) so workflow/config_loader.py parses cleanly.
+schema_version: 1
+project_id: sample-game
+project_name: "Sample Game"
+universe: null
+updated_at: "2026-12-03T00:00:00Z"
+target_milestone: M1
+assets:
+  - id: "sample-game:2d_sprite:player-avatar"
+    name: "Player Avatar Sprite Sheet"
+    asset_class: "character_sprites"
+    medium: "2d_sprite"
+    milestone_tier: "M1"
+    status: "missing"
+    quantity: 1
+    summary: "Playable hero sprite sheet with idle, walk, cast, and hurt loops for top-down gameplay."
+    characteristics:
+      format: "PNG sprite sheet (power-of-two atlas)"
+      dimensions_or_budget: "64x64 px per frame, 24 frames total"
+      engine_notes: "Godot 4 AnimatedSprite2D, nearest-neighbor filter, clean alpha"
+      loop_or_rig: "Deterministic frame indices synced to simulation ticks"
+      accessibility_notes: "High-contrast silhouette readable over dark dungeon tiles"
+    style:
+      palette_mood: "Muted ink outlines with warm lantern highlights"
+      style_tags: ["hand-inked", "dark-fantasy", "top-down", "readable-silhouette"]
+      reference_paths: ["docs/art/art-bible.md"]
+      permanence_scope: "game"
+      permanence_ref: null
+    tier0_fallback: "Godot SubViewport procedural capsule with directional facing indicator exported to PNG"
+    generation_options:
+      - lane: "local_open_weight"
+        feasibility: "medium"
+        estimated_cost_usd: "$0 (local GPU)"
+        estimated_effort: "3-5h (LoRA + manual frame cleanup)"
+        consistency_risk: "medium"
+        notes: "Requires multi-reference character turnaround and frame alignment pass."
+      - lane: "cloud_ai_api"
+        feasibility: "medium"
+        estimated_cost_usd: "$5-$15"
+        estimated_effort: "2-4h"
+        consistency_risk: "medium"
+        notes: "Generate turnaround and key poses, then assemble deterministic atlas."
+    ready_made_candidates:
+      - title: "Example Indie Hero Pack"
+        source: "itch.io"
+        url: "unverified"
+        license: "CC0"
+        price_usd: "$0-$10"
+        fit_verdict: "needs_adaptation"
+        adaptation_notes: "Palette remap needed to match warm-ink art bible."
+    selected_lane: null
+    repo_paths: []
+    provenance: null
+    tags: ["player", "core-loop", "character"]
+    feature_refs: ["docs/design/core-loop.md"]
+
+  - id: "sample-game:sfx:ui-confirm"
+    name: "UI Confirm Chime"
+    asset_class: "ui_sfx"
+    medium: "sfx"
+    milestone_tier: "M0"
+    status: "missing"
+    quantity: 3
+    summary: "Crisp tactile confirmation chime with 3 subtle pitch variants for primary button presses."
+    characteristics:
+      format: "Mono OGG Vorbis (48 kHz)"
+      dimensions_or_budget: "0.15-0.30s duration, zero leading silence, <= -1 dBTP"
+      engine_notes: "AudioStreamRandomizer in Godot 4 with slight pitch variance"
+    style:
+      palette_mood: "Warm wooden click with subtle brass resonance"
+      style_tags: ["tactile", "acoustic", "non-fatiguing"]
+      permanence_scope: "none"
+      permanence_ref: null
+    tier0_fallback: "Procedural sine-envelope click generated via Python wave/FFmpeg"
+    generation_options:
+      - lane: "tier0_procedural"
+        feasibility: "high"
+        estimated_cost_usd: "$0"
+        estimated_effort: "0.5h"
+        consistency_risk: "low"
+        notes: "Clean procedural click works immediately for M0 and M1."
+      - lane: "ready_made_store"
+        feasibility: "high"
+        estimated_cost_usd: "$0 (CC0)"
+        estimated_effort: "0.5h"
+        consistency_risk: "low"
+        notes: "Kenney Interface Sounds CC0 pack covers standard UI clicks."
+    ready_made_candidates:
+      - title: "Kenney Interface Sounds"
+        source: "Kenney"
+        url: "unverified"
+        license: "CC0"
+        price_usd: "$0"
+        fit_verdict: "direct_fit"
+        adaptation_notes: "Normalize loudness and trim leading silence if needed."
+    selected_lane: null
+    repo_paths: []
+    provenance: null
+    tags: ["ui", "feedback", "audio"]
+    feature_refs: ["docs/design/ui-flow.md"]

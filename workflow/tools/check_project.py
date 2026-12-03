@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from workflow.config_loader import load_project_config, parse_yaml
-from workflow.tools.validate_handoff import normalize_repo_path
+from workflow.tools.validate_handoff import ISO8601_UTC_RE, normalize_repo_path
 
 VALID_PROJECT_TYPES = frozenset({"game", "library", "android"})
 VALID_MATURITY_TIERS = frozenset({"T0", "T1", "T2", "T3"})
@@ -34,6 +35,88 @@ ASSET_PROFILE_KEYS = frozenset(
         "custom_asset_classes",
     }
 )
+
+VALID_MILESTONE_TIERS = frozenset({"M0", "M1", "M2", "M3", "M4"})
+VALID_ASSET_MEDIA = frozenset(
+    {
+        "2d_sprite",
+        "2d_illustration",
+        "gui_hud",
+        "3d_model",
+        "animation",
+        "vfx",
+        "sfx",
+        "music",
+        "ambient",
+        "voice",
+        "cutscene",
+        "font_shader_misc",
+    }
+)
+VALID_ASSET_STATUSES = frozenset(
+    {"missing", "tier0_placeholder", "candidate_found", "in_production", "ready", "deferred"}
+)
+VALID_ACQUISITION_LANES = frozenset(
+    {
+        "tier0_procedural",
+        "local_open_weight",
+        "cloud_ai_api",
+        "hybrid_3d_cleanup",
+        "ready_made_store",
+        "human_outsource",
+    }
+)
+VALID_FEASIBILITIES = frozenset({"high", "medium", "low", "not_recommended"})
+VALID_CONSISTENCY_RISKS = frozenset({"low", "medium", "high"})
+VALID_FIT_VERDICTS = frozenset({"direct_fit", "needs_adaptation", "prototype_only", "rejected"})
+VALID_PERMANENCE_SCOPES = frozenset({"none", "game", "universe"})
+ASSET_ID_RE = re.compile(r"^[a-z0-9-]+:[a-z0-9_]+:[a-z0-9-]+$")
+
+MANIFEST_TOP_KEYS = frozenset(
+    {"schema_version", "project_id", "project_name", "universe", "updated_at", "target_milestone", "assets"}
+)
+MANIFEST_TOP_REQUIRED = frozenset(
+    {"schema_version", "project_id", "project_name", "updated_at", "target_milestone", "assets"}
+)
+ASSET_ENTRY_KEYS = frozenset(
+    {
+        "id",
+        "name",
+        "asset_class",
+        "medium",
+        "milestone_tier",
+        "status",
+        "quantity",
+        "summary",
+        "characteristics",
+        "style",
+        "tier0_fallback",
+        "generation_options",
+        "ready_made_candidates",
+        "selected_lane",
+        "repo_paths",
+        "provenance",
+        "tags",
+        "feature_refs",
+    }
+)
+ASSET_ENTRY_REQUIRED = frozenset(
+    {"id", "name", "asset_class", "medium", "milestone_tier", "status", "summary", "tier0_fallback"}
+)
+CHARACTERISTICS_KEYS = frozenset(
+    {"format", "dimensions_or_budget", "engine_notes", "loop_or_rig", "accessibility_notes"}
+)
+STYLE_KEYS = frozenset({"palette_mood", "style_tags", "reference_paths", "permanence_scope", "permanence_ref"})
+GEN_OPTION_KEYS = frozenset(
+    {"lane", "feasibility", "estimated_cost_usd", "estimated_effort", "consistency_risk", "notes"}
+)
+GEN_OPTION_REQUIRED = frozenset(
+    {"lane", "feasibility", "estimated_cost_usd", "estimated_effort", "consistency_risk"}
+)
+CANDIDATE_KEYS = frozenset({"title", "source", "url", "license", "price_usd", "fit_verdict", "adaptation_notes"})
+CANDIDATE_REQUIRED = frozenset({"title", "source", "license", "fit_verdict"})
+PROVENANCE_KEYS = frozenset({"source", "license", "attribution_required", "credit_text", "cleared_at"})
+PROVENANCE_REQUIRED = frozenset({"source", "license", "attribution_required"})
 
 
 def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
@@ -125,10 +208,262 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _is_non_empty_str(val: Any) -> bool:
+    return isinstance(val, str) and bool(val.strip())
+
+
+def validate_asset_manifest_dict(
+    raw: Any,
+    *,
+    expected_project_id: str | None = None,
+    expected_universe: str | None = None,
+) -> tuple[list[str], list[str]]:
+    """Validate parsed docs/art/asset-manifest.yaml dict; return (errors, warnings)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    if not isinstance(raw, dict):
+        return ["asset manifest root must be a mapping"], warnings
+
+    for k in raw:
+        if k not in MANIFEST_TOP_KEYS:
+            errors.append(f"asset manifest: unknown top-level key: {k}")
+    for req in sorted(MANIFEST_TOP_REQUIRED):
+        if req not in raw:
+            errors.append(f"asset manifest: missing required top-level field: {req}")
+
+    if "schema_version" in raw and (isinstance(raw["schema_version"], bool) or raw["schema_version"] != 1):
+        errors.append("asset manifest: schema_version must be 1")
+
+    proj_id = raw.get("project_id")
+    if "project_id" in raw and not _is_non_empty_str(proj_id):
+        errors.append("asset manifest: project_id must be a non-empty string")
+    elif expected_project_id and _is_non_empty_str(proj_id) and proj_id != expected_project_id:
+        errors.append(
+            f"asset manifest: project_id {proj_id!r} does not match project.yaml project_id {expected_project_id!r}"
+        )
+
+    if "project_name" in raw and not _is_non_empty_str(raw.get("project_name")):
+        errors.append("asset manifest: project_name must be a non-empty string")
+
+    if "universe" in raw and raw["universe"] is not None and not _is_non_empty_str(raw["universe"]):
+        errors.append("asset manifest: universe must be a non-empty string or null")
+    elif expected_universe and raw.get("universe") is not None and raw.get("universe") != expected_universe:
+        warnings.append(
+            f"asset manifest: universe {raw.get('universe')!r} differs from asset_profile.universe_canon_ref {expected_universe!r}"
+        )
+
+    if "updated_at" in raw:
+        upd = raw["updated_at"]
+        if not isinstance(upd, str) or not ISO8601_UTC_RE.match(upd):
+            errors.append("asset manifest: updated_at must be an ISO-8601 UTC timestamp")
+
+    if "target_milestone" in raw and raw["target_milestone"] not in VALID_MILESTONE_TIERS:
+        errors.append(f"asset manifest: target_milestone must be one of {sorted(VALID_MILESTONE_TIERS)}")
+
+    assets = raw.get("assets")
+    if "assets" in raw and not isinstance(assets, list):
+        errors.append("asset manifest: assets must be a list")
+        return errors, warnings
+
+    seen_ids: set[str] = set()
+    for idx, entry in enumerate(assets or []):
+        ctx = f"asset manifest: assets[{idx}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{ctx} must be a mapping")
+            continue
+        for k in entry:
+            if k not in ASSET_ENTRY_KEYS:
+                errors.append(f"{ctx}: unknown key: {k}")
+        for req in sorted(ASSET_ENTRY_REQUIRED):
+            if req not in entry:
+                errors.append(f"{ctx}: missing required field: {req}")
+
+        aid = entry.get("id")
+        medium = entry.get("medium")
+        if "id" in entry:
+            if not isinstance(aid, str) or not ASSET_ID_RE.match(aid):
+                errors.append(f"{ctx}.id must match '<project_id>:<medium>:<slug>', got {aid!r}")
+            else:
+                if aid in seen_ids:
+                    errors.append(f"{ctx}.id duplicate asset id: {aid!r}")
+                seen_ids.add(aid)
+                parts = aid.split(":")
+                if _is_non_empty_str(proj_id) and parts[0] != proj_id:
+                    errors.append(f"{ctx}.id {aid!r} prefix {parts[0]!r} does not match project_id {proj_id!r}")
+                if isinstance(medium, str) and medium in VALID_ASSET_MEDIA and parts[1] != medium:
+                    errors.append(f"{ctx}.id {aid!r} medium segment {parts[1]!r} does not match medium {medium!r}")
+
+        for req_str in ("name", "asset_class", "summary", "tier0_fallback"):
+            if req_str in entry and not _is_non_empty_str(entry[req_str]):
+                errors.append(f"{ctx}.{req_str} must be a non-empty string")
+
+        if "medium" in entry and medium not in VALID_ASSET_MEDIA:
+            errors.append(f"{ctx}.medium must be one of {sorted(VALID_ASSET_MEDIA)}")
+        if "milestone_tier" in entry and entry["milestone_tier"] not in VALID_MILESTONE_TIERS:
+            errors.append(f"{ctx}.milestone_tier must be one of {sorted(VALID_MILESTONE_TIERS)}")
+        if "status" in entry and entry["status"] not in VALID_ASSET_STATUSES:
+            errors.append(f"{ctx}.status must be one of {sorted(VALID_ASSET_STATUSES)}")
+
+        if "quantity" in entry:
+            qty = entry["quantity"]
+            if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1:
+                errors.append(f"{ctx}.quantity must be an integer >= 1")
+
+        if "characteristics" in entry and entry["characteristics"] is not None:
+            chars = entry["characteristics"]
+            if not isinstance(chars, dict):
+                errors.append(f"{ctx}.characteristics must be a mapping")
+            else:
+                for ck, cv in chars.items():
+                    if ck not in CHARACTERISTICS_KEYS:
+                        errors.append(f"{ctx}.characteristics: unknown key: {ck}")
+                    elif cv is not None and not _is_non_empty_str(cv):
+                        errors.append(f"{ctx}.characteristics.{ck} must be a non-empty string or null")
+
+        if "style" in entry and entry["style"] is not None:
+            st = entry["style"]
+            if not isinstance(st, dict):
+                errors.append(f"{ctx}.style must be a mapping")
+            else:
+                for sk in st:
+                    if sk not in STYLE_KEYS:
+                        errors.append(f"{ctx}.style: unknown key: {sk}")
+                if "palette_mood" in st and st["palette_mood"] is not None and not _is_non_empty_str(st["palette_mood"]):
+                    errors.append(f"{ctx}.style.palette_mood must be a non-empty string or null")
+                if "style_tags" in st:
+                    stags = st["style_tags"]
+                    if not isinstance(stags, list) or any(not _is_non_empty_str(t) for t in stags):
+                        errors.append(f"{ctx}.style.style_tags must be a list of non-empty strings")
+                if "reference_paths" in st:
+                    rpaths = st["reference_paths"]
+                    if not isinstance(rpaths, list):
+                        errors.append(f"{ctx}.style.reference_paths must be a list of repo-relative paths")
+                    else:
+                        for rp in rpaths:
+                            _, perr = normalize_repo_path(rp)
+                            if perr:
+                                errors.append(f"{ctx}.style.reference_paths: {perr}")
+                pscope = st.get("permanence_scope", "none")
+                if "permanence_scope" in st and pscope not in VALID_PERMANENCE_SCOPES:
+                    errors.append(f"{ctx}.style.permanence_scope must be one of {sorted(VALID_PERMANENCE_SCOPES)}")
+                pref = st.get("permanence_ref")
+                if "permanence_ref" in st and pref is not None and not _is_non_empty_str(pref):
+                    errors.append(f"{ctx}.style.permanence_ref must be a non-empty string or null")
+                if pscope == "universe" and not _is_non_empty_str(pref):
+                    errors.append(f"{ctx}.style.permanence_ref is required when permanence_scope is 'universe'")
+
+        if "generation_options" in entry:
+            gopts = entry["generation_options"]
+            if not isinstance(gopts, list):
+                errors.append(f"{ctx}.generation_options must be a list")
+            else:
+                for gidx, gopt in enumerate(gopts):
+                    gctx = f"{ctx}.generation_options[{gidx}]"
+                    if not isinstance(gopt, dict):
+                        errors.append(f"{gctx} must be a mapping")
+                        continue
+                    for gk in gopt:
+                        if gk not in GEN_OPTION_KEYS:
+                            errors.append(f"{gctx}: unknown key: {gk}")
+                    for greq in sorted(GEN_OPTION_REQUIRED):
+                        if greq not in gopt:
+                            errors.append(f"{gctx}: missing required field: {greq}")
+                    if "lane" in gopt and gopt["lane"] not in VALID_ACQUISITION_LANES:
+                        errors.append(f"{gctx}.lane must be one of {sorted(VALID_ACQUISITION_LANES)}")
+                    if "feasibility" in gopt and gopt["feasibility"] not in VALID_FEASIBILITIES:
+                        errors.append(f"{gctx}.feasibility must be one of {sorted(VALID_FEASIBILITIES)}")
+                    if "consistency_risk" in gopt and gopt["consistency_risk"] not in VALID_CONSISTENCY_RISKS:
+                        errors.append(f"{gctx}.consistency_risk must be one of {sorted(VALID_CONSISTENCY_RISKS)}")
+                    for gstr in ("estimated_cost_usd", "estimated_effort"):
+                        if gstr in gopt and not _is_non_empty_str(gopt[gstr]):
+                            errors.append(f"{gctx}.{gstr} must be a non-empty string")
+                    if "notes" in gopt and gopt["notes"] is not None and not isinstance(gopt["notes"], str):
+                        errors.append(f"{gctx}.notes must be a string or null")
+
+        if "ready_made_candidates" in entry:
+            cands = entry["ready_made_candidates"]
+            if not isinstance(cands, list):
+                errors.append(f"{ctx}.ready_made_candidates must be a list")
+            else:
+                for cidx, cand in enumerate(cands):
+                    cctx = f"{ctx}.ready_made_candidates[{cidx}]"
+                    if not isinstance(cand, dict):
+                        errors.append(f"{cctx} must be a mapping")
+                        continue
+                    for ck in cand:
+                        if ck not in CANDIDATE_KEYS:
+                            errors.append(f"{cctx}: unknown key: {ck}")
+                    for creq in sorted(CANDIDATE_REQUIRED):
+                        if creq not in cand:
+                            errors.append(f"{cctx}: missing required field: {creq}")
+                    for cstr in ("title", "source", "license"):
+                        if cstr in cand and not _is_non_empty_str(cand[cstr]):
+                            errors.append(f"{cctx}.{cstr} must be a non-empty string")
+                    if "fit_verdict" in cand and cand["fit_verdict"] not in VALID_FIT_VERDICTS:
+                        errors.append(f"{cctx}.fit_verdict must be one of {sorted(VALID_FIT_VERDICTS)}")
+                    for opt_str in ("url", "price_usd", "adaptation_notes"):
+                        if opt_str in cand and cand[opt_str] is not None and not isinstance(cand[opt_str], str):
+                            errors.append(f"{cctx}.{opt_str} must be a string or null")
+
+        if "selected_lane" in entry and entry["selected_lane"] is not None:
+            if entry["selected_lane"] not in VALID_ACQUISITION_LANES:
+                errors.append(f"{ctx}.selected_lane must be one of {sorted(VALID_ACQUISITION_LANES)} or null")
+
+        if "repo_paths" in entry:
+            rpaths = entry["repo_paths"]
+            if not isinstance(rpaths, list):
+                errors.append(f"{ctx}.repo_paths must be a list")
+            else:
+                for rp in rpaths:
+                    _, perr = normalize_repo_path(rp)
+                    if perr:
+                        errors.append(f"{ctx}.repo_paths: {perr}")
+
+        if "provenance" in entry and entry["provenance"] is not None:
+            prov = entry["provenance"]
+            if not isinstance(prov, dict):
+                errors.append(f"{ctx}.provenance must be a mapping or null")
+            else:
+                for pk in prov:
+                    if pk not in PROVENANCE_KEYS:
+                        errors.append(f"{ctx}.provenance: unknown key: {pk}")
+                for preq in sorted(PROVENANCE_REQUIRED):
+                    if preq not in prov:
+                        errors.append(f"{ctx}.provenance: missing required field: {preq}")
+                for pstr in ("source", "license"):
+                    if pstr in prov and not _is_non_empty_str(prov[pstr]):
+                        errors.append(f"{ctx}.provenance.{pstr} must be a non-empty string")
+                if "attribution_required" in prov and not isinstance(prov["attribution_required"], bool):
+                    errors.append(f"{ctx}.provenance.attribution_required must be a boolean")
+                if "credit_text" in prov and prov["credit_text"] is not None and not isinstance(prov["credit_text"], str):
+                    errors.append(f"{ctx}.provenance.credit_text must be a string or null")
+                if "cleared_at" in prov and prov["cleared_at"] is not None:
+                    ca = prov["cleared_at"]
+                    if not isinstance(ca, str) or not ISO8601_UTC_RE.match(ca):
+                        errors.append(f"{ctx}.provenance.cleared_at must be an ISO-8601 UTC timestamp or null")
+
+        for list_str_key in ("tags", "feature_refs"):
+            if list_str_key in entry:
+                lv = entry[list_str_key]
+                if not isinstance(lv, list) or any(not _is_non_empty_str(x) for x in lv):
+                    errors.append(f"{ctx}.{list_str_key} must be a list of non-empty strings")
+
+        # Completeness warnings (non-blocking nudges)
+        if entry.get("status") == "ready":
+            if not entry.get("repo_paths"):
+                warnings.append(f"{ctx} ({aid}): status is 'ready' but repo_paths is empty")
+            if entry.get("provenance") is None:
+                warnings.append(f"{ctx} ({aid}): status is 'ready' but provenance is null")
+
+    return errors, warnings
+
+
 def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[str, Any]:
     repo = repo_root.resolve()
     errors: list[str] = []
     warnings: list[str] = []
+    raw_project: dict[str, Any] | None = None
 
     try:
         cfg = load_project_config(repo, workflow_root=workflow_root)
@@ -149,8 +484,10 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
     else:
         raw_path = Path(proj_path_str)
         raw_text = raw_path.read_text(encoding="utf-8")
-        raw = json.loads(raw_text) if raw_path.suffix == ".json" else parse_yaml(raw_text)
-        errors.extend(validate_project_config_dict(raw))
+        raw_parsed = json.loads(raw_text) if raw_path.suffix == ".json" else parse_yaml(raw_text)
+        if isinstance(raw_parsed, dict):
+            raw_project = raw_parsed
+        errors.extend(validate_project_config_dict(raw_parsed))
 
     agents_md = repo / "AGENTS.md"
     if not agents_md.is_file():
@@ -168,6 +505,30 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
         reg = str(mod_cfg.get("registry_path") or "").strip()
         if reg and not (repo / reg).is_file():
             warnings.append(f"module_workflow.registry_path not found yet: {reg}")
+
+    asset_cfg = cfg.get("asset_profile") or {}
+    manifest_rel = asset_cfg.get("manifest_path") or "docs/art/asset-manifest.yaml"
+    raw_ap = (raw_project or {}).get("asset_profile")
+    has_explicit_manifest_path = isinstance(raw_ap, dict) and "manifest_path" in raw_ap
+    norm_manifest_rel, manifest_path_err = normalize_repo_path(manifest_rel) if isinstance(manifest_rel, str) else (None, "invalid path")
+    if norm_manifest_rel and not manifest_path_err:
+        manifest_file = repo / norm_manifest_rel
+        if manifest_file.is_file():
+            try:
+                m_text = manifest_file.read_text(encoding="utf-8")
+                m_raw = json.loads(m_text) if manifest_file.suffix.lower() == ".json" else parse_yaml(m_text)
+            except (ValueError, json.JSONDecodeError) as exc:
+                errors.append(f"asset manifest ({norm_manifest_rel}) parse error: {exc}")
+            else:
+                m_errs, m_warns = validate_asset_manifest_dict(
+                    m_raw,
+                    expected_project_id=cfg.get("project_id"),
+                    expected_universe=asset_cfg.get("universe_canon_ref"),
+                )
+                errors.extend(m_errs)
+                warnings.extend(m_warns)
+        elif has_explicit_manifest_path:
+            warnings.append(f"asset_profile.manifest_path not found yet: {norm_manifest_rel}")
 
     return {
         "ok": len(errors) == 0,

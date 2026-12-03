@@ -1,0 +1,219 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from workflow.config_loader import parse_yaml
+from workflow.tools.check_project import audit_project, validate_asset_manifest_dict
+
+WORKFLOW_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _minimal_manifest(**overrides):
+    doc = {
+        "schema_version": 1,
+        "project_id": "demo-game",
+        "project_name": "Demo Game",
+        "universe": None,
+        "updated_at": "2026-12-03T12:00:00Z",
+        "target_milestone": "M1",
+        "assets": [
+            {
+                "id": "demo-game:2d_sprite:hero-idle",
+                "name": "Hero Idle Sprite",
+                "asset_class": "character_sprites",
+                "medium": "2d_sprite",
+                "milestone_tier": "M0",
+                "status": "missing",
+                "summary": "Idle sprite for the playable hero.",
+                "tier0_fallback": "Procedural colored capsule in Godot SubViewport",
+            }
+        ],
+    }
+    doc.update(overrides)
+    return doc
+
+
+class TestAssetManifest(unittest.TestCase):
+    def test_template_manifest_and_json_schema_are_valid(self) -> None:
+        schema_path = WORKFLOW_ROOT / "workflow" / "schemas" / "asset-manifest.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
+
+        tpl_path = WORKFLOW_ROOT / "workflow" / "templates" / "asset-manifest.yaml"
+        parsed = parse_yaml(tpl_path.read_text(encoding="utf-8"))
+        errs, warns = validate_asset_manifest_dict(parsed, expected_project_id="sample-game")
+        self.assertEqual(errs, [], errs)
+        self.assertEqual(warns, [], warns)
+        self.assertGreaterEqual(len(parsed["assets"]), 2)
+
+    def test_minimal_core_entry_passes_without_optional_blocks(self) -> None:
+        errs, warns = validate_asset_manifest_dict(_minimal_manifest(), expected_project_id="demo-game")
+        self.assertEqual(errs, [])
+        self.assertEqual(warns, [])
+
+    def test_rejects_id_drift_duplicates_and_project_id_mismatch(self) -> None:
+        doc = _minimal_manifest(
+            assets=[
+                {
+                    "id": "other-game:2d_sprite:hero",
+                    "name": "Wrong Project Prefix",
+                    "asset_class": "chars",
+                    "medium": "2d_sprite",
+                    "milestone_tier": "M0",
+                    "status": "missing",
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                },
+                {
+                    "id": "demo-game:sfx:mismatch",
+                    "name": "Wrong Medium Segment",
+                    "asset_class": "chars",
+                    "medium": "2d_sprite",
+                    "milestone_tier": "M0",
+                    "status": "missing",
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                },
+                {
+                    "id": "demo-game:sfx:dup",
+                    "name": "Dup 1",
+                    "asset_class": "sfx",
+                    "medium": "sfx",
+                    "milestone_tier": "M0",
+                    "status": "missing",
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                },
+                {
+                    "id": "demo-game:sfx:dup",
+                    "name": "Dup 2",
+                    "asset_class": "sfx",
+                    "medium": "sfx",
+                    "milestone_tier": "M0",
+                    "status": "missing",
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                },
+            ]
+        )
+        errs, _ = validate_asset_manifest_dict(doc, expected_project_id="different-id")
+        self.assertTrue(any("project_id" in e for e in errs), errs)
+        self.assertTrue(any("other-game:2d_sprite:hero" in e for e in errs), errs)
+        self.assertTrue(any("demo-game:sfx:mismatch" in e for e in errs), errs)
+        self.assertTrue(any("duplicate" in e.lower() for e in errs), errs)
+
+    def test_rejects_unknown_keys_bool_quantity_unsafe_paths_and_missing_universe_ref(self) -> None:
+        doc = _minimal_manifest(
+            unexpected_top_key=1,
+            assets=[
+                {
+                    "id": "demo-game:2d_sprite:bad-item",
+                    "name": "Bad Item",
+                    "asset_class": "chars",
+                    "medium": "2d_sprite",
+                    "milestone_tier": "M1",
+                    "status": "missing",
+                    "quantity": True,
+                    "summary": "s",
+                    "tier0_fallback": "f",
+                    "style": {
+                        "permanence_scope": "universe",
+                        "permanence_ref": None,
+                        "reference_paths": ["../secret.md"],
+                    },
+                    "generation_options": [
+                        {
+                            "lane": "cloud_ai_api",
+                            "feasibility": "high",
+                            "cost": "$5",
+                            "estimated_effort": "1h",
+                            "consistency_risk": "low",
+                        }
+                    ],
+                    "repo_paths": ["/abs/hero.png"],
+                }
+            ],
+        )
+        errs, _ = validate_asset_manifest_dict(doc, expected_project_id="demo-game")
+        self.assertTrue(any("unexpected_top_key" in e for e in errs), errs)
+        self.assertTrue(any("quantity" in e for e in errs), errs)
+        self.assertTrue(any("permanence_ref" in e for e in errs), errs)
+        self.assertTrue(any("reference_paths" in e for e in errs), errs)
+        self.assertTrue(any("repo_paths" in e for e in errs), errs)
+        self.assertTrue(any("cost" in e or "estimated_cost_usd" in e for e in errs), errs)
+
+    def test_completeness_warnings_and_audit_project_integration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "WarnGame"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "docs" / "art").mkdir(parents=True)
+            (repo / "AGENTS.md").write_text("# AGENTS\nCall memory_core.\n", encoding="utf-8")
+            (repo / "workflow" / "project.yaml").write_text(
+                """
+schema_version: 2
+project_id: warn-game
+project_name: "Warn Game"
+project_type: game
+asset_profile:
+  manifest_path: "docs/art/asset-manifest.yaml"
+  universe_canon_ref: "zodiac-military"
+""",
+                encoding="utf-8",
+            )
+            # 1. Missing configured manifest -> ok: True with warning
+            audit_missing = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertTrue(audit_missing["ok"], audit_missing)
+            self.assertTrue(any("asset-manifest.yaml" in w for w in audit_missing["warnings"]), audit_missing)
+
+            # 2. Malformed YAML manifest -> ok: False with error (no uncaught exception)
+            (repo / "docs" / "art" / "asset-manifest.yaml").write_text("assets: [unclosed\n", encoding="utf-8")
+            audit_bad_yaml = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertFalse(audit_bad_yaml["ok"])
+            self.assertTrue(audit_bad_yaml["errors"])
+
+            # 3. Ready entry without repo_paths/provenance + universe mismatch -> ok: True with warnings
+            (repo / "docs" / "art" / "asset-manifest.yaml").write_text(
+                """
+schema_version: 1
+project_id: warn-game
+project_name: "Warn Game"
+universe: "other-universe"
+updated_at: "2026-12-03T12:00:00Z"
+target_milestone: M1
+assets:
+  - id: "warn-game:sfx:slash"
+    name: "Sword Slash"
+    asset_class: "combat_sfx"
+    medium: "sfx"
+    milestone_tier: "M1"
+    status: "ready"
+    summary: "Metallic sword slash SFX."
+    tier0_fallback: "Synthesized noise burst"
+""",
+                encoding="utf-8",
+            )
+            audit_warns = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertTrue(audit_warns["ok"], audit_warns)
+            self.assertTrue(any("repo_paths" in w for w in audit_warns["warnings"]), audit_warns)
+            self.assertTrue(any("provenance" in w for w in audit_warns["warnings"]), audit_warns)
+            self.assertTrue(any("universe" in w for w in audit_warns["warnings"]), audit_warns)
+
+    def test_backward_compat_repo_without_asset_profile_or_manifest_has_zero_warnings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "PlainGame"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "AGENTS.md").write_text("# AGENTS\nCall memory_core.\n", encoding="utf-8")
+            (repo / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: plain\nproject_name: Plain\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+            self.assertTrue(audit["ok"], audit)
+            self.assertEqual(audit["warnings"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

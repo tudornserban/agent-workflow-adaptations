@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/asset-manifest.schema.json",
+  "title": "Game Asset Needs & Sourcing Manifest (V1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_id",
+    "project_name",
+    "updated_at",
+    "target_milestone",
+    "assets"
+  ],
+  "$defs": {
+    "milestone_tier": {
+      "type": "string",
+      "enum": ["M0", "M1", "M2", "M3", "M4"]
+    },
+    "medium": {
+      "type": "string",
+      "enum": [
+        "2d_sprite",
+        "2d_illustration",
+        "gui_hud",
+        "3d_model",
+        "animation",
+        "vfx",
+        "sfx",
+        "music",
+        "ambient",
+        "voice",
+        "cutscene",
+        "font_shader_misc"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "missing",
+        "tier0_placeholder",
+        "candidate_found",
+        "in_production",
+        "ready",
+        "deferred"
+      ]
+    },
+    "acquisition_lane": {
+      "type": "string",
+      "enum": [
+        "tier0_procedural",
+        "local_open_weight",
+        "cloud_ai_api",
+        "hybrid_3d_cleanup",
+        "ready_made_store",
+        "human_outsource"
+      ]
+    },
+    "generation_option": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lane",
+        "feasibility",
+        "estimated_cost_usd",
+        "estimated_effort",
+        "consistency_risk"
+      ],
+      "properties": {
+        "lane": { "$ref": "#/$defs/acquisition_lane" },
+        "feasibility": { "type": "string", "enum": ["high", "medium", "low", "not_recommended"] },
+        "estimated_cost_usd": { "type": "string", "minLength": 1 },
+        "estimated_effort": { "type": "string", "minLength": 1 },
+        "consistency_risk": { "type": "string", "enum": ["low", "medium", "high"] },
+        "notes": { "type": ["string", "null"] }
+      }
+    },
+    "ready_made_candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "source", "license", "fit_verdict"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "url": { "type": ["string", "null"] },
+        "license": { "type": "string", "minLength": 1 },
+        "price_usd": { "type": ["string", "null"] },
+        "fit_verdict": {
+          "type": "string",
+          "enum": ["direct_fit", "needs_adaptation", "prototype_only", "rejected"]
+        },
+        "adaptation_notes": { "type": ["string", "null"] }
+      }
+    },
+    "asset_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "asset_class",
+        "medium",
+        "milestone_tier",
+        "status",
+        "summary",
+        "tier0_fallback"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+:[a-z0-9_]+:[a-z0-9-]+$"
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "asset_class": { "type": "string", "minLength": 1 },
+        "medium": { "$ref": "#/$defs/medium" },
+        "milestone_tier": { "$ref": "#/$defs/milestone_tier" },
+        "status": { "$ref": "#/$defs/status" },
+        "quantity": { "type": "integer", "minimum": 1, "default": 1 },
+        "summary": { "type": "string", "minLength": 1 },
+        "characteristics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "format": { "type": ["string", "null"] },
+            "dimensions_or_budget": { "type": ["string", "null"] },
+            "engine_notes": { "type": ["string", "null"] },
+            "loop_or_rig": { "type": ["string", "null"] },
+            "accessibility_notes": { "type": ["string", "null"] }
+          }
+        },
+        "style": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "palette_mood": { "type": ["string", "null"] },
+            "style_tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "reference_paths": {
+              "type": "array",
+              "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+            },
+            "permanence_scope": {
+              "type": "string",
+              "enum": ["none", "game", "universe"],
+              "default": "none"
+            },
+            "permanence_ref": { "type": ["string", "null"] }
+          },
+          "if": {
+            "properties": { "permanence_scope": { "const": "universe" } },
+            "required": ["permanence_scope"]
+          },
+          "then": {
+            "required": ["permanence_ref"],
+            "properties": {
+              "permanence_ref": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "tier0_fallback": { "type": "string", "minLength": 1 },
+        "generation_options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/generation_option" }
+        },
+        "ready_made_candidates": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ready_made_candidate" }
+        },
+        "selected_lane": {
+          "anyOf": [
+            { "$ref": "#/$defs/acquisition_lane" },
+            { "type": "null" }
+          ]
+        },
+        "repo_paths": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+        },
+        "provenance": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["source", "license", "attribution_required"],
+              "properties": {
+                "source": { "type": "string", "minLength": 1 },
+                "license": { "type": "string", "minLength": 1 },
+                "attribution_required": { "type": "boolean" },
+                "credit_text": { "type": ["string", "null"] },
+                "cleared_at": {
+                  "anyOf": [
+                    { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "feature_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project_id": { "type": "string", "minLength": 1 },
+    "project_name": { "type": "string", "minLength": 1 },
+    "universe": { "type": ["string", "null"] },
+    "updated_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "target_milestone": { "$ref": "#/$defs/milestone_tier" },
+    "assets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/asset_entry" }
+    }
+  }
+}

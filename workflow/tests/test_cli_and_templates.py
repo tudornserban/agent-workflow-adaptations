@@ -77,10 +77,17 @@ knowledge_index:
                 if kind == "game":
                     self.assertIn("asset-planner", agents_text)
                     self.assertIn("docs/art/asset-manifest.yaml", agents_text)
+                    (repo / "docs" / "art").mkdir(parents=True)
+                    (repo / "docs" / "art" / "asset-manifest.yaml").write_text(
+                        (templates_dir / "asset-manifest.yaml").read_text(encoding="utf-8"),
+                        encoding="utf-8",
+                    )
                 (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
 
                 audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
                 self.assertTrue(audit["ok"], f"{kind} template audit failed: {audit}")
+                if kind == "game":
+                    self.assertEqual(audit["warnings"], [], f"game template audit had warnings: {audit}")
 
     def test_workflow_run_launcher_forwards_cli(self) -> None:
         launcher = WORKFLOW_ROOT / "workflow" / "templates" / "workflow_run.py"
