@@ -13,11 +13,27 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from workflow.config_loader import load_project_config, parse_yaml
+from workflow.tools.validate_handoff import normalize_repo_path
 
 VALID_PROJECT_TYPES = frozenset({"game", "library", "android"})
 VALID_MATURITY_TIERS = frozenset({"T0", "T1", "T2", "T3"})
 VALID_GIT_HOSTS = frozenset({"gitlab", "github"})
 VALID_MR_MODES = frozenset({"gitlab_push_options", "gh_cli", "manual"})
+VALID_BUDGET_POSTURES = frozenset({"zero_cost_first", "indie_lean", "commercial_custom"})
+ASSET_PROFILE_KEYS = frozenset(
+    {
+        "manifest_path",
+        "art_bible_path",
+        "universe_canon_ref",
+        "engine",
+        "preferred_formats",
+        "style_pillars",
+        "allowed_licenses",
+        "disallowed_licenses",
+        "budget_posture",
+        "custom_asset_classes",
+    }
+)
 
 
 def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
@@ -66,6 +82,46 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
                     errors.append("flags.GIT_TARGET_BRANCH must be a non-empty string")
                 elif k not in bool_flags and k not in int_flags and k != "GIT_TARGET_BRANCH":
                     errors.append(f"unknown flag in flags: {k}")
+    if "asset_profile" in raw:
+        ap = raw["asset_profile"]
+        if not isinstance(ap, dict):
+            errors.append("asset_profile must be a mapping")
+        else:
+            for k in ap:
+                if k not in ASSET_PROFILE_KEYS:
+                    if k == "target_milestone":
+                        errors.append(
+                            "asset_profile.target_milestone is forbidden (target_milestone belongs in asset-manifest.yaml)"
+                        )
+                    else:
+                        errors.append(f"unknown key in asset_profile: {k}")
+            if "manifest_path" in ap:
+                _, path_err = normalize_repo_path(ap["manifest_path"])
+                if path_err:
+                    errors.append(f"asset_profile.manifest_path: {path_err}")
+            if "art_bible_path" in ap and ap["art_bible_path"] is not None:
+                _, path_err = normalize_repo_path(ap["art_bible_path"])
+                if path_err:
+                    errors.append(f"asset_profile.art_bible_path: {path_err}")
+            for opt_str_key in ("universe_canon_ref", "engine"):
+                if opt_str_key in ap and ap[opt_str_key] is not None:
+                    if not isinstance(ap[opt_str_key], str) or not ap[opt_str_key].strip():
+                        errors.append(f"asset_profile.{opt_str_key} must be a non-empty string or null")
+            if "budget_posture" in ap and ap["budget_posture"] not in VALID_BUDGET_POSTURES:
+                errors.append(f"asset_profile.budget_posture must be one of {sorted(VALID_BUDGET_POSTURES)}")
+            if "preferred_formats" in ap:
+                pf = ap["preferred_formats"]
+                if not isinstance(pf, dict):
+                    errors.append("asset_profile.preferred_formats must be a mapping")
+                else:
+                    for fk, fv in pf.items():
+                        if not isinstance(fk, str) or not fk.strip() or not isinstance(fv, str) or not fv.strip():
+                            errors.append(f"asset_profile.preferred_formats.{fk} must be a non-empty string")
+            for list_key in ("style_pillars", "allowed_licenses", "disallowed_licenses", "custom_asset_classes"):
+                if list_key in ap:
+                    lv = ap[list_key]
+                    if not isinstance(lv, list) or any(not isinstance(item, str) or not item.strip() for item in lv):
+                        errors.append(f"asset_profile.{list_key} must be a list of non-empty strings")
     return errors
 
 

@@ -58,6 +58,19 @@ DEFAULT_MODULE_WORKFLOW: dict[str, Any] = {
     "dependency_checker": "",
 }
 
+DEFAULT_ASSET_PROFILE: dict[str, Any] = {
+    "manifest_path": "docs/art/asset-manifest.yaml",
+    "art_bible_path": None,
+    "universe_canon_ref": None,
+    "engine": None,
+    "preferred_formats": {},
+    "style_pillars": [],
+    "allowed_licenses": [],
+    "disallowed_licenses": [],
+    "budget_posture": "indie_lean",
+    "custom_asset_classes": [],
+}
+
 
 def _strip_comment(line: str) -> str:
     in_single = False
@@ -522,6 +535,15 @@ def load_project_config(
     if isinstance(raw_project.get("preference_memory"), dict):
         pref_cfg.update(raw_project["preference_memory"])
 
+    asset_cfg = copy.deepcopy(DEFAULT_ASSET_PROFILE)
+    if isinstance(raw_project.get("asset_profile"), dict):
+        raw_ap = raw_project["asset_profile"]
+        for k, v in raw_ap.items():
+            if k == "preferred_formats" and isinstance(v, dict):
+                asset_cfg["preferred_formats"].update(v)
+            else:
+                asset_cfg[k] = copy.deepcopy(v)
+
     return {
         "schema_version": int(raw_project.get("schema_version", 2)),
         "project_id": str(raw_project.get("project_id", repo.name.lower())),
@@ -543,6 +565,7 @@ def load_project_config(
         "knowledge_index": kb_cfg,
         "module_workflow": mod_cfg,
         "preference_memory": pref_cfg,
+        "asset_profile": asset_cfg,
         "upstream_watches": list(raw_project.get("upstream_watches", [])),
         "_meta": {
             "repo_root": str(repo),

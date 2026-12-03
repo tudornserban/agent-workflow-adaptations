@@ -74,6 +74,9 @@ knowledge_index:
                 agents_text = (templates_dir / f"AGENTS.{kind}.md").read_text(encoding="utf-8")
                 self.assertIn('## Personal memory (MCP server "memory")', agents_text)
                 self.assertIn("memory_core", agents_text)
+                if kind == "game":
+                    self.assertIn("asset-planner", agents_text)
+                    self.assertIn("docs/art/asset-manifest.yaml", agents_text)
                 (repo / "AGENTS.md").write_text(agents_text, encoding="utf-8")
 
                 audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
