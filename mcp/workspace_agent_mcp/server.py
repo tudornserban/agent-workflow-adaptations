@@ -24,7 +24,7 @@ from mcp.workspace_agent_mcp.vector_runtime import (
 from workflow.config_loader import load_project_config
 from workflow.knowledge import query as kb_query_mod
 from workflow.knowledge.episodic import (
-    ensure_episodic_replayed,
+    maybe_pull_and_replay,
     record_citations,
     retract_note,
     write_note,
@@ -38,6 +38,7 @@ from workflow.knowledge.policy import (
 )
 from workflow.knowledge.promotion import promote_draft, promote_mark, promote_queue
 from workflow.knowledge.schema import kb_paths, open_kb_connection, resolve_kb_dir
+from workflow.knowledge.sync import is_sync_active, list_episodic_log_paths, pull_sync_repo, sync_status
 from workflow.knowledge.vector_backend import (
     Embedder,
     NoopVectorBackend,
@@ -509,7 +510,7 @@ class WorkspaceAgentHandlers:
 
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
-            ensure_episodic_replayed(self.kb_dir, conn)
+            maybe_pull_and_replay(self.kb_dir, conn)
             res = kb_query_mod.kb_toc(conn, scope, project_id=(scope.project_id if (project_relative.strip() or project_id.strip()) else None))
             return json.dumps(res, indent=2)
         except (ValueError, PermissionError) as exc:
@@ -572,7 +573,7 @@ class WorkspaceAgentHandlers:
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
             backend, embedder, _ = self._resolve_vector_runtime(conn)
-            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            maybe_pull_and_replay(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
             res = kb_query_mod.kb_query(
                 conn,
                 scope,
@@ -618,7 +619,7 @@ class WorkspaceAgentHandlers:
 
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
-            ensure_episodic_replayed(self.kb_dir, conn)
+            maybe_pull_and_replay(self.kb_dir, conn)
             res = kb_query_mod.kb_fetch(
                 conn,
                 scope,
@@ -695,7 +696,7 @@ class WorkspaceAgentHandlers:
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
             backend, embedder, _ = self._resolve_vector_runtime(conn)
-            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            maybe_pull_and_replay(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
             res = kb_query_mod.kb_asset_search(
                 conn,
                 scope,
@@ -737,7 +738,7 @@ class WorkspaceAgentHandlers:
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
             backend, embedder, _ = self._resolve_vector_runtime(conn)
-            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            maybe_pull_and_replay(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
             res = kb_query_mod.kb_match_bundle(
                 conn,
                 scope,
@@ -781,7 +782,7 @@ class WorkspaceAgentHandlers:
         conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
         try:
             backend, embedder, _ = self._resolve_vector_runtime(conn)
-            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            maybe_pull_and_replay(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
             res = kb_query_mod.kb_check_reuse(
                 conn,
                 scope,
@@ -859,7 +860,7 @@ class WorkspaceAgentHandlers:
                     "kb_dir": str(paths["kb_dir"]),
                     "db_path": str(db_path),
                     "db_exists": False,
-                    "episodic_log_exists": paths["episodic_path"].is_file(),
+                    "episodic_log_exists": bool(list_episodic_log_paths(self.kb_dir)),
                     "scope_key_exists": paths["scope_key_path"].is_file(),
                     "total_chunks": 0,
                     "indexed_files": 0,
@@ -868,6 +869,7 @@ class WorkspaceAgentHandlers:
                     "episodic_counts": {},
                     "embedding_spaces": [],
                     "vector_count": 0,
+                    "sync": sync_status(self.kb_dir),
                     "scope": {
                         "role": scope.role,
                         "project_id": scope.project_id,
@@ -881,7 +883,7 @@ class WorkspaceAgentHandlers:
         conn = open_kb_connection(db_path)
         try:
             backend, embedder, rt_status = self._resolve_vector_runtime(conn)
-            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            maybe_pull_and_replay(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
             scope_sql, scope_params = compile_scope_sql(
                 scope,
                 allow_cross_project_episodic=(scope.cross_project_read == "portfolio"),
@@ -961,7 +963,7 @@ class WorkspaceAgentHandlers:
                 "kb_dir": str(paths["kb_dir"]),
                 "db_path": str(db_path),
                 "db_exists": True,
-                "episodic_log_exists": paths["episodic_path"].is_file(),
+                "episodic_log_exists": bool(list_episodic_log_paths(self.kb_dir)),
                 "scope_key_exists": paths["scope_key_path"].is_file(),
                 "schema_version": meta.get("schema_version"),
                 "created_at": meta.get("created_at"),
@@ -974,6 +976,7 @@ class WorkspaceAgentHandlers:
                 "embedding_spaces": [dict(r) for r in sp_rows],
                 "vector_count": vector_count,
                 "vector_runtime": rt_status,
+                "sync": sync_status(self.kb_dir),
                 "scope": {
                     "role": scope.role,
                     "project_id": scope.project_id,
@@ -994,6 +997,9 @@ class WorkspaceAgentHandlers:
     ) -> str:
         if agent_role not in _KB_SYNC_ROLES:
             return json.dumps({"ok": False, "error": f"role not allowed for kb_sync: {agent_role}"})
+
+        if is_sync_active(self.kb_dir):
+            pull_sync_repo(self.kb_dir, force=True)
 
         if project_relative.strip():
             repo = self._project_root(project_relative)

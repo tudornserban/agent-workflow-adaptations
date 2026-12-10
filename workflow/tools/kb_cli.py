@@ -15,8 +15,8 @@ if __package__ in (None, ""):
 from workflow.config_loader import discover_workflow_root, load_project_config
 from workflow.knowledge.episodic import (
     VALID_NOTE_KINDS,
-    ensure_episodic_replayed,
     gc_expired,
+    maybe_pull_and_replay,
     record_citations,
     retract_note,
     write_note,
@@ -33,6 +33,13 @@ from workflow.knowledge.query import (
     kb_toc,
 )
 from workflow.knowledge.schema import kb_paths, open_kb_connection, resolve_kb_dir
+from workflow.knowledge.sync import (
+    init_sync_repo,
+    list_episodic_log_paths,
+    pull_sync_repo,
+    push_sync_repo,
+    sync_status,
+)
 
 _DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
 
@@ -159,7 +166,7 @@ def _cmd_toc(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
     scope = _resolve_caller_scope(args, ctx)
     conn = open_kb_connection(kb_paths(ctx["kb_dir"])["db_path"])
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         return kb_toc(conn, scope, project_id=args.project_id)
     finally:
         conn.close()
@@ -182,7 +189,7 @@ def _cmd_search(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]
     query_text = " ".join(args.query).strip()
     conn = open_kb_connection(kb_paths(ctx["kb_dir"])["db_path"])
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         return kb_query(
             conn,
             scope,
@@ -200,7 +207,7 @@ def _cmd_fetch(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
     kb_dir = ctx["kb_dir"]
     conn = open_kb_connection(kb_paths(kb_dir)["db_path"])
     try:
-        ensure_episodic_replayed(kb_dir, conn)
+        maybe_pull_and_replay(kb_dir, conn)
         return kb_fetch(
             conn,
             scope,
@@ -292,7 +299,7 @@ def _cmd_note_list(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, A
     kb_dir = ctx["kb_dir"]
     conn = open_kb_connection(kb_paths(kb_dir)["db_path"])
     try:
-        ensure_episodic_replayed(kb_dir, conn)
+        maybe_pull_and_replay(kb_dir, conn)
         where_clauses: list[str] = []
         params: dict[str, Any] = {}
 
@@ -435,7 +442,7 @@ def _cmd_asset_search(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str
     query_text = " ".join(args.query).strip()
     conn = open_kb_connection(kb_paths(ctx["kb_dir"])["db_path"])
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         return kb_asset_search(conn, scope, query_text, filters=filters or None, limit=args.limit)
     finally:
         conn.close()
@@ -448,7 +455,7 @@ def _cmd_match_bundle(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str
         raise ValueError("Provide a bundle summary via positional text or --summary")
     conn = open_kb_connection(kb_paths(ctx["kb_dir"])["db_path"])
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         return kb_match_bundle(
             conn,
             scope,
@@ -470,7 +477,7 @@ def _cmd_check_reuse(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str,
     scope = _resolve_caller_scope(args, ctx)
     conn = open_kb_connection(kb_paths(ctx["kb_dir"])["db_path"])
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         return kb_check_reuse(conn, scope, asset_id, direction=args.direction, limit=args.limit)
     finally:
         conn.close()
@@ -478,6 +485,38 @@ def _cmd_check_reuse(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str,
 
 def _cmd_gc(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
     return gc_expired(ctx["kb_dir"])
+
+
+def _cmd_sync_init(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
+    return init_sync_repo(
+        ctx["kb_dir"],
+        args.remote_url,
+        branch=args.branch,
+        writer_id=args.writer_id,
+        pull_ttl_seconds=args.pull_ttl_seconds,
+        auto_push=not bool(args.no_auto_push),
+    )
+
+
+def _cmd_sync_pull(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
+    pull_res = pull_sync_repo(ctx["kb_dir"], force=not bool(args.respect_ttl))
+    paths = kb_paths(ctx["kb_dir"])
+    replayed: dict[str, int] | None = None
+    if paths["db_path"].is_file() or list_episodic_log_paths(ctx["kb_dir"]):
+        conn = open_kb_connection(paths["db_path"])
+        try:
+            replayed = maybe_pull_and_replay(ctx["kb_dir"], conn, force=False).get("replayed")
+        finally:
+            conn.close()
+    return {"pull": pull_res, "replayed": replayed, "status": sync_status(ctx["kb_dir"])}
+
+
+def _cmd_sync_push(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
+    return push_sync_repo(ctx["kb_dir"], message=args.message)
+
+
+def _cmd_sync_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
+    return sync_status(ctx["kb_dir"])
 
 
 def _cmd_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
@@ -488,7 +527,7 @@ def _cmd_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]
             "kb_dir": str(paths["kb_dir"]),
             "db_path": str(db_path),
             "db_exists": False,
-            "episodic_log_exists": paths["episodic_path"].is_file(),
+            "episodic_log_exists": bool(list_episodic_log_paths(ctx["kb_dir"])),
             "scope_key_exists": paths["scope_key_path"].is_file(),
             "total_chunks": 0,
             "indexed_files": 0,
@@ -497,11 +536,12 @@ def _cmd_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]
             "episodic_counts": {},
             "embedding_spaces": [],
             "vector_count": 0,
+            "sync": sync_status(ctx["kb_dir"]),
         }
 
     conn = open_kb_connection(db_path)
     try:
-        ensure_episodic_replayed(ctx["kb_dir"], conn)
+        maybe_pull_and_replay(ctx["kb_dir"], conn)
         meta_rows = conn.execute("SELECT key, value FROM kb_meta").fetchall()
         meta = {str(r["key"]): str(r["value"]) for r in meta_rows}
         total_chunks = int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
@@ -527,7 +567,7 @@ def _cmd_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]
         "kb_dir": str(paths["kb_dir"]),
         "db_path": str(db_path),
         "db_exists": True,
-        "episodic_log_exists": paths["episodic_path"].is_file(),
+        "episodic_log_exists": bool(list_episodic_log_paths(ctx["kb_dir"])),
         "scope_key_exists": paths["scope_key_path"].is_file(),
         "schema_version": meta.get("schema_version"),
         "created_at": meta.get("created_at"),
@@ -539,6 +579,7 @@ def _cmd_status(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]
         "episodic_counts": {str(r["status"]): int(r["cnt"]) for r in ep_rows},
         "embedding_spaces": [dict(r) for r in sp_rows],
         "vector_count": vector_count,
+        "sync": sync_status(ctx["kb_dir"]),
     }
 
 
@@ -699,6 +740,29 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cr.add_argument("--direction", default="auto", choices=["auto", "inbound", "outbound"], help="Reuse direction")
     p_cr.add_argument("--limit", type=int, default=10, help="Maximum reuse candidates")
     p_cr.set_defaults(handler=_cmd_check_reuse)
+
+    # sync {init|pull|push|status}
+    p_sync = subparsers.add_parser("sync", help="Sharded private Git sync for multi-machine episodic memory")
+    sync_sub = p_sync.add_subparsers(dest="sync_action", required=True)
+
+    p_si = sync_sub.add_parser("init", parents=[leaf_common], help="Clone/bind private episodic sync Git repository")
+    p_si.add_argument("remote_url", help="Private Git repository URL or bare repo path")
+    p_si.add_argument("--branch", default="main", help="Git sync branch name (default: main)")
+    p_si.add_argument("--writer-id", default=None, help="Explicit per-machine/agent shard ID")
+    p_si.add_argument("--pull-ttl-seconds", type=int, default=300, help="Auto-pull TTL in seconds (default: 300)")
+    p_si.add_argument("--no-auto-push", action="store_true", help="Disable automatic commit+push on episodic writes")
+    p_si.set_defaults(handler=_cmd_sync_init)
+
+    p_spu = sync_sub.add_parser("pull", parents=[leaf_common], help="Pull remote episodic shards and replay")
+    p_spu.add_argument("--respect-ttl", action="store_true", help="Skip pull if within pull_ttl_seconds")
+    p_spu.set_defaults(handler=_cmd_sync_pull)
+
+    p_sps = sync_sub.add_parser("push", parents=[leaf_common], help="Commit local episodic shard and push")
+    p_sps.add_argument("--message", default="kb: sync episodic shard", help="Git commit message")
+    p_sps.set_defaults(handler=_cmd_sync_push)
+
+    p_sst = sync_sub.add_parser("status", parents=[leaf_common], help="Show sharded episodic Git sync status")
+    p_sst.set_defaults(handler=_cmd_sync_status)
 
     # gc
     p_gc = subparsers.add_parser("gc", parents=[leaf_common], help="Expire TTL-lapsed episodic notes")

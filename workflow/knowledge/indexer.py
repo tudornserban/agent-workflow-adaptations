@@ -17,7 +17,7 @@ from workflow.knowledge.chunkers import (
     chunk_interface_file,
     chunk_markdown_file,
 )
-from workflow.knowledge.episodic import ensure_episodic_replayed, sync_promoted_edges
+from workflow.knowledge.episodic import maybe_pull_and_replay, sync_promoted_edges
 from workflow.knowledge.schema import kb_paths, open_kb_connection, resolve_kb_dir
 from workflow.knowledge.vector_backend import (
     Embedder,
@@ -850,9 +850,10 @@ def index_repo(
         else:
             backend = NoopVectorBackend()
 
-        ensure_episodic_replayed(
+        maybe_pull_and_replay(
             resolved_kb_dir,
             active_conn,
+            force=full,
             vector_backend=backend,
             embedder=embedder,
         )
@@ -928,9 +929,10 @@ def index_workspace(
     active_conn = open_kb_connection(db_path) if conn is None else conn
     try:
         backend: VectorBackend = vector_backend if vector_backend is not None else NoopVectorBackend()
-        ensure_episodic_replayed(
+        maybe_pull_and_replay(
             resolved_kb_dir,
             active_conn,
+            force=full,
             vector_backend=backend,
             embedder=embedder,
         )
