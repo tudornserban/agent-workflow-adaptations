@@ -16,7 +16,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from mcp.workspace_agent_mcp.vector_runtime import SqliteVecBackend, build_vector_runtime
+from mcp.workspace_agent_mcp.vector_runtime import (
+    DEFAULT_MODEL_ID,
+    SqliteVecBackend,
+    build_vector_runtime,
+)
 from workflow.config_loader import load_project_config
 from workflow.knowledge import query as kb_query_mod
 from workflow.knowledge.episodic import (
@@ -48,7 +52,6 @@ _KB_REBUILD_ROLES = frozenset({"designer", "coordinator", "asset-planner", "work
 _PROFILER_WRITE_ROLES = frozenset({"designer", "coordinator"})
 _TRANSITION_ROLES = frozenset({"coordinator"})
 _KB_SYNC_ROLES = frozenset({"coordinator", "designer", "asset-planner", "creative-producer", "workflow-architect"})
-_KB_STEWARD_ROLES = frozenset({"coordinator", "designer", "workflow-architect"})
 _KB_PROMOTE_MARK_ROLES = frozenset(
     {"coordinator", "designer", "planner", "asset-planner", "infra", "workflow-architect"}
 )
@@ -78,9 +81,14 @@ class WorkspaceAgentHandlers:
         )
         self._injected_vector_backend = vector_backend
         self._injected_embedder = embedder
+        self._sqlite_vec_probed = False
+        self._sqlite_vec_available = False
+        self._sqlite_vec_warning: str | None = None
+        self._embedder_probed = False
         self._probed_embedder: Embedder | None = None
-        self._probed_status: dict[str, Any] | None = None
-        self._runtime_probed = False
+        self._fastembed_available = False
+        self._embedder_warning: str | None = None
+        self._embedder_model_id = DEFAULT_MODEL_ID
 
     def _safe_under_workspace(self, rel_path: str) -> Path | None:
         cleaned = rel_path.strip().lstrip("/")
@@ -152,6 +160,41 @@ class WorkspaceAgentHandlers:
         )
         return scope, cfg
 
+    def _resolve_backend_for_conn(
+        self,
+        conn: sqlite3.Connection,
+        preferred: str,
+    ) -> tuple[VectorBackend, bool, bool, list[str]]:
+        if preferred == "none":
+            return NoopVectorBackend(), False, False, []
+        if preferred == "sqlite_blob":
+            sqlite_vec_avail = self._sqlite_vec_available if self._sqlite_vec_probed else False
+            return SqliteBlobVectorBackend(conn), sqlite_vec_avail, False, []
+        if preferred == "sqlite_vec":
+            if not self._sqlite_vec_probed or self._sqlite_vec_available:
+                try:
+                    backend: VectorBackend = SqliteVecBackend(conn)
+                    self._sqlite_vec_probed = True
+                    self._sqlite_vec_available = True
+                    self._sqlite_vec_warning = None
+                    return backend, True, False, []
+                except Exception as exc:
+                    warn = f"sqlite_vec unavailable ({exc}); falling back to sqlite_blob"
+                    self._sqlite_vec_probed = True
+                    self._sqlite_vec_available = False
+                    self._sqlite_vec_warning = warn
+                    return SqliteBlobVectorBackend(conn), False, True, [warn]
+            warns = [self._sqlite_vec_warning] if self._sqlite_vec_warning else []
+            return SqliteBlobVectorBackend(conn), False, True, warns
+
+        sqlite_vec_avail = self._sqlite_vec_available if self._sqlite_vec_probed else False
+        return (
+            SqliteBlobVectorBackend(conn),
+            sqlite_vec_avail,
+            True,
+            [f"Unsupported/uninstalled backend {preferred!r}; falling back to sqlite_blob"],
+        )
+
     def _resolve_vector_runtime(
         self,
         conn: sqlite3.Connection,
@@ -174,31 +217,17 @@ class WorkspaceAgentHandlers:
             )
 
         if self._injected_embedder is not None:
-            sqlite_vec_available = False
-            fallback_used = False
-            warnings: list[str] = []
-            if preferred == "none":
-                backend: VectorBackend = NoopVectorBackend()
-            elif preferred == "sqlite_vec":
-                try:
-                    backend = SqliteVecBackend(conn)
-                    sqlite_vec_available = True
-                except Exception as exc:
-                    fallback_used = True
-                    warnings.append(f"sqlite_vec unavailable ({exc}); falling back to sqlite_blob")
-                    backend = SqliteBlobVectorBackend(conn)
-            else:
-                backend = SqliteBlobVectorBackend(conn)
+            backend, sqlite_vec_available, fallback_used, warnings = self._resolve_backend_for_conn(conn, preferred)
             return (
                 backend,
-                self._injected_embedder,
+                (None if preferred == "none" else self._injected_embedder),
                 {
                     "preferred_backend": preferred,
                     "active_backend": backend.backend_name,
                     "sqlite_vec_available": sqlite_vec_available,
                     "fastembed_available": False,
-                    "embedder_available": True,
-                    "embedder_class": type(self._injected_embedder).__name__,
+                    "embedder_available": preferred != "none",
+                    "embedder_class": (None if preferred == "none" else type(self._injected_embedder).__name__),
                     "fallback_used": fallback_used,
                     "warnings": warnings,
                     "injected": True,
@@ -208,24 +237,35 @@ class WorkspaceAgentHandlers:
         if preferred == "none":
             return build_vector_runtime(conn, preferred_backend="none")
 
-        if not self._runtime_probed:
+        if not self._embedder_probed:
             backend, embedder, status = build_vector_runtime(conn, preferred_backend=preferred)
+            self._embedder_probed = True
             self._probed_embedder = embedder
-            self._probed_status = status
-            self._runtime_probed = True
+            self._fastembed_available = bool(status.get("fastembed_available"))
+            self._embedder_model_id = str(status.get("model_id") or DEFAULT_MODEL_ID)
+            raw_warnings = [str(w) for w in (status.get("warnings") or [])]
+            self._embedder_warning = next((w for w in raw_warnings if "fastembed" in w), None)
+            if preferred == "sqlite_vec":
+                self._sqlite_vec_probed = True
+                self._sqlite_vec_available = bool(status.get("sqlite_vec_available"))
+                self._sqlite_vec_warning = next((w for w in raw_warnings if "sqlite_vec" in w), None)
             return backend, embedder, status
 
-        probed_status = dict(self._probed_status or {})
-        if preferred == "sqlite_vec" and probed_status.get("sqlite_vec_available"):
-            try:
-                backend = SqliteVecBackend(conn)
-            except Exception:
-                backend = SqliteBlobVectorBackend(conn)
-        else:
-            backend = SqliteBlobVectorBackend(conn)
-        probed_status["preferred_backend"] = preferred
-        probed_status["active_backend"] = backend.backend_name
-        return backend, self._probed_embedder, probed_status
+        backend, sqlite_vec_available, fallback_used, warnings = self._resolve_backend_for_conn(conn, preferred)
+        if self._embedder_warning:
+            warnings = [*warnings, self._embedder_warning]
+        status = {
+            "preferred_backend": preferred,
+            "active_backend": backend.backend_name,
+            "model_id": self._embedder_model_id,
+            "sqlite_vec_available": sqlite_vec_available,
+            "fastembed_available": self._fastembed_available,
+            "embedder_available": self._probed_embedder is not None,
+            "embedder_class": (type(self._probed_embedder).__name__ if self._probed_embedder is not None else None),
+            "fallback_used": fallback_used,
+            "warnings": warnings,
+        }
+        return backend, self._probed_embedder, status
 
     # --- Read-only tools ---
 

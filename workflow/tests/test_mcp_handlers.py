@@ -723,6 +723,108 @@ class TestMcpHandlers(unittest.TestCase):
         }
         self.assertEqual(registered, expected)
 
+    def test_resolve_vector_runtime_does_not_poison_sqlite_vec_after_sqlite_blob_and_reports_lancedb_fallback(
+        self,
+    ) -> None:
+        from mcp.workspace_agent_mcp import vector_runtime as vr
+        from workflow.knowledge.schema import kb_paths, open_kb_connection
+
+        ws, _ = self._make_hybrid_portfolio_workspace()
+        h = WorkspaceAgentHandlers(
+            workspace_root=ws,
+            workflow_root=WORKFLOW_ROOT,
+            audit_log_path=ws / "audit-events.jsonl",
+            kb_dir=ws / ".workflow-kb-vecprobe",
+        )
+
+        embed_init_count = 0
+
+        class _FakeArray:
+            def __init__(self, vals: list[float]) -> None:
+                self._vals = vals
+
+            def tolist(self) -> list[float]:
+                return list(self._vals)
+
+        class _FakeTextEmbedding:
+            def __init__(self, model_name: str, **kwargs) -> None:
+                nonlocal embed_init_count
+                embed_init_count += 1
+                self.model_name = model_name
+
+            def embed(self, texts: list[str]):
+                for text in texts:
+                    yield _FakeArray([1.0, 0.0, 0.0, float(len(text))])
+
+        fake_fastembed = types.ModuleType("fastembed")
+        fake_fastembed.TextEmbedding = _FakeTextEmbedding  # type: ignore[attr-defined]
+
+        fake_sqlite_vec = types.ModuleType("sqlite_vec")
+
+        def _fake_load(conn) -> None:
+            import math
+            import struct
+
+            def vec_distance_cosine(blob_a: bytes, blob_b: bytes) -> float:
+                cnt = len(blob_a) // 4
+                va = struct.unpack(f"<{cnt}f", blob_a)
+                vb = struct.unpack(f"<{cnt}f", blob_b)
+                dot = sum(x * y for x, y in zip(va, vb))
+                na = math.sqrt(sum(x * x for x in va))
+                nb = math.sqrt(sum(y * y for y in vb))
+                if na == 0.0 or nb == 0.0:
+                    return 1.0
+                return 1.0 - (dot / (na * nb))
+
+            conn.create_function("vec_distance_cosine", 2, vec_distance_cosine)
+
+        fake_sqlite_vec.load = _fake_load  # type: ignore[attr-defined]
+
+        probe_conn = open_kb_connection(kb_paths(h.kb_dir)["db_path"])
+        try:
+            if not hasattr(probe_conn, "enable_load_extension"):
+                self.skipTest("sqlite3 build lacks enable_load_extension")
+        finally:
+            probe_conn.close()
+
+        with mock.patch.dict(
+            sys.modules,
+            {"fastembed": fake_fastembed, "sqlite_vec": fake_sqlite_vec},
+        ), mock.patch.object(
+            vr.SqliteVecBackend,
+            "_create_vec_table",
+            lambda self_b, table_name, dims: self_b.conn.execute(
+                f"CREATE TABLE IF NOT EXISTS {table_name} (chunk_id TEXT PRIMARY KEY, embedding BLOB)"
+            ),
+        ):
+            # 1. First call targets AlphaGame (vector_backend: "sqlite_blob")
+            sync_alpha = json.loads(h.kb_sync("asset-planner", "GameSeeds/AlphaGame"))
+            self.assertTrue(sync_alpha["ok"])
+            self.assertEqual(embed_init_count, 1)
+
+            # 2. Subsequent portfolio kb_status requests preferred_backend="sqlite_vec":
+            # must probe SqliteVecBackend instead of reusing stale sqlite_vec_available=False.
+            status_res = json.loads(h.kb_status("coordinator"))
+            vec_rt = status_res["vector_runtime"]
+            self.assertEqual(vec_rt["active_backend"], "sqlite_vec")
+            self.assertTrue(vec_rt["sqlite_vec_available"])
+            self.assertFalse(vec_rt["fallback_used"])
+            self.assertEqual(embed_init_count, 1)
+
+            # 3. Subsequent unsupported backend ("lancedb") must report fallback_used=True + warning.
+            conn = open_kb_connection(kb_paths(h.kb_dir)["db_path"])
+            try:
+                backend, embedder, lance_status = h._resolve_vector_runtime(conn, preferred_backend="lancedb")
+                self.assertEqual(backend.backend_name, "sqlite_blob")
+                self.assertIsNotNone(embedder)
+                self.assertTrue(lance_status["fallback_used"])
+                self.assertTrue(
+                    any("lancedb" in w for w in lance_status["warnings"]),
+                    f"Expected lancedb fallback warning, got: {lance_status['warnings']}",
+                )
+            finally:
+                conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
