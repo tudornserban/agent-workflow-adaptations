@@ -185,6 +185,88 @@
         "budget_posture": { "type": "string", "enum": ["zero_cost_first", "indie_lean", "commercial_custom"] },
         "custom_asset_classes": { "type": "array", "items": { "type": "string", "minLength": 1 } }
       }
+    },
+    "playtest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "aspect1_deterministic": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "command": { "type": "string" },
+            "report_path": { "$ref": "common.schema.json#/$defs/repo_path" },
+            "seed_count": { "type": "integer", "minimum": 1, "default": 100 },
+            "timeout_seconds": { "type": "integer", "minimum": 1, "default": 300 },
+            "hard_fail_thresholds": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "max_invariant_violations": { "type": "integer", "minimum": 0, "default": 0 },
+                "max_rollback_desyncs": { "type": "integer", "minimum": 0, "default": 0 },
+                "max_crashes": { "type": "integer", "minimum": 0, "default": 0 },
+                "max_softlocks": { "type": "integer", "minimum": 0, "default": 0 },
+                "min_bot_completion_rate": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.95 }
+              }
+            }
+          }
+        },
+        "aspect2_qualitative": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "pitch_path": { "type": ["string", "null"] },
+            "persona_panel": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "target_niche": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+                "adjacent_skeptics": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+              }
+            },
+            "persona_overrides_path": { "type": ["string", "null"] },
+            "scenarios": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "name"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "name": { "type": "string", "minLength": 1 },
+                  "description": { "type": "string" },
+                  "report_path": { "type": ["string", "null"] },
+                  "keyframe_dir": { "type": ["string", "null"] }
+                }
+              }
+            },
+            "digest_token_budget": { "type": "integer", "minimum": 256, "maximum": 5000, "default": 5000 },
+            "model_tier": { "type": "string", "enum": ["local", "budget", "balanced", "frontier"], "default": "budget" },
+            "local_endpoint": { "type": "string", "minLength": 1, "default": "http://127.0.0.1:11434/v1/chat/completions" },
+            "local_model": { "type": ["string", "null"] },
+            "use_context_cache": { "type": "boolean", "default": true },
+            "use_batch_api": { "type": "boolean", "default": false },
+            "spend_ceiling_per_run_usd": { "type": "number", "minimum": 0.0, "default": 0.5 },
+            "spend_ceiling_monthly_usd": { "type": "number", "minimum": 0.0, "default": 15.0 },
+            "live_probe_max_calls": { "type": "integer", "minimum": 1, "maximum": 15, "default": 15 },
+            "output_dir": { "$ref": "common.schema.json#/$defs/repo_path" }
+          }
+        },
+        "fsm_hooks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "aspect1_in_verifying": { "type": "boolean", "default": true },
+            "aspect1_blocks_reviewing": { "type": "boolean", "default": true },
+            "aspect2_milestone_only": { "const": true },
+            "aspect2_blocks_engineering_loop": { "const": false },
+            "aspect2_trigger_gates": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+          }
+        }
+      }
     }
   }
 }

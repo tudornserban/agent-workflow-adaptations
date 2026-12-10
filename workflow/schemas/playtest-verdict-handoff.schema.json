@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/playtest-verdict-handoff.schema.json",
+  "title": "PlaytestVerdictHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "aspect",
+    "feature_id",
+    "run_id",
+    "from_role",
+    "to_role",
+    "created_at",
+    "non_blocking",
+    "status",
+    "summary"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "PlaytestVerdictHandoff" },
+    "schema_version": { "const": 2 },
+    "aspect": { "type": "string", "enum": ["aspect1_deterministic", "aspect2_qualitative"] },
+    "feature_id": { "type": "string", "minLength": 1 },
+    "run_id": { "type": "string", "minLength": 1 },
+    "from_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "non_blocking": { "type": "boolean" },
+    "status": { "type": "string", "enum": ["pass", "fail", "advisory"] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "milestone": { "type": ["string", "null"] },
+    "tier": { "type": ["string", "null"], "enum": ["local", "budget", "balanced", "frontier", null] },
+    "aspect1_checks": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["command", "exit_code", "timed_out", "seed_count", "threshold_breaches"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "exit_code": { "type": "integer" },
+        "timed_out": { "type": "boolean" },
+        "seed_count": { "type": "integer", "minimum": 0 },
+        "completed_runs": { "type": ["integer", "null"], "minimum": 0 },
+        "bot_completion_rate": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+        "invariant_violations": { "type": ["integer", "null"], "minimum": 0 },
+        "rollback_desyncs": { "type": ["integer", "null"], "minimum": 0 },
+        "crashes": { "type": ["integer", "null"], "minimum": 0 },
+        "softlocks": { "type": ["integer", "null"], "minimum": 0 },
+        "threshold_breaches": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "report_path": { "type": ["string", "null"] }
+      }
+    },
+    "digest_metrics": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["digest_token_budget", "digest_estimated_tokens", "truncated"],
+      "properties": {
+        "digest_token_budget": { "type": "integer", "minimum": 1 },
+        "digest_estimated_tokens": { "type": "integer", "minimum": 1 },
+        "truncated": { "type": "boolean" },
+        "seed_count": { "type": ["integer", "null"], "minimum": 0 },
+        "completion_rate": { "type": ["number", "null"], "minimum": 0.0, "maximum": 1.0 },
+        "invariant_violations": { "type": ["integer", "null"], "minimum": 0 },
+        "rollback_desyncs": { "type": ["integer", "null"], "minimum": 0 },
+        "crashes": { "type": ["integer", "null"], "minimum": 0 },
+        "softlocks": { "type": ["integer", "null"], "minimum": 0 },
+        "digest_path": { "type": ["string", "null"] }
+      }
+    },
+    "persona_verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "persona_id",
+          "panel_group",
+          "verdict",
+          "review_exercise",
+          "friction_findings"
+        ],
+        "properties": {
+          "persona_id": { "type": "string", "minLength": 1 },
+          "panel_group": { "type": "string", "enum": ["target_niche", "adjacent_skeptic"] },
+          "verdict": { "type": "string", "enum": ["would_play", "mixed", "would_bounce"] },
+          "review_exercise": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "what_i_came_for",
+              "what_happened",
+              "presentation_or_readability_cue",
+              "what_it_cost_me",
+              "what_would_change_my_verdict",
+              "cited_evidence_ticks"
+            ],
+            "properties": {
+              "what_i_came_for": { "type": "string", "minLength": 1 },
+              "what_happened": { "type": "string", "minLength": 1 },
+              "presentation_or_readability_cue": { "type": "string", "minLength": 1 },
+              "what_it_cost_me": { "type": "string", "minLength": 1 },
+              "what_would_change_my_verdict": { "type": "string", "minLength": 1 },
+              "cited_evidence_ticks": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "friction_findings": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["severity", "category", "description", "evidence_ref"],
+              "properties": {
+                "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+                "category": { "type": "string", "minLength": 1 },
+                "description": { "type": "string", "minLength": 1 },
+                "evidence_ref": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "live_probe_summary": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["enabled", "calls_used", "max_calls", "findings"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "calls_used": { "type": "integer", "minimum": 0, "maximum": 15 },
+        "max_calls": { "type": "integer", "minimum": 1, "maximum": 15 },
+        "findings": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "recurring_issue_candidates": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "telemetry_path": { "type": ["string", "null"] },
+    "preference_citations": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

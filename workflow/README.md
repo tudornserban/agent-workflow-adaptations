@@ -38,8 +38,12 @@ python3 workflow/cli.py --repo-root <repo> state advance feat-001 --handoff path
 python3 workflow/cli.py --repo-root <repo> state fail feat-001 --reason "ctest failed"
 python3 workflow/cli.py --repo-root <repo> state status feat-001
 
-# Validate TaskHandoff, ResultHandoff, ReviewHandoff, or AgentRunTelemetry JSON
+# Validate TaskHandoff, ResultHandoff, ReviewHandoff, PlaytestVerdictHandoff, or AgentRunTelemetry JSON
 python3 workflow/cli.py --repo-root <repo> validate handoff.json
+
+# Two-tier Automated AI Playtesting (Aspect 1 deterministic gate & Aspect 2 qualitative panel)
+python3 workflow/cli.py --repo-root <repo> playtest verify
+python3 workflow/cli.py --repo-root <repo> playtest critique --milestone M1 --tier budget --dry-run
 
 # Evaluate telemetry (single repo or portfolio)
 python3 workflow/cli.py --repo-root <repo> eval --write-report

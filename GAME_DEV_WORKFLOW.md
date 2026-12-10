@@ -47,7 +47,10 @@ PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_REA
 
 ## 3. Handoffs, Honesty & Personal Memory
 
-- Validate all `TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, and `AgentRunTelemetry` JSON via `python3 scripts/workflow.py validate <file.json>`.
+- Validate all `TaskHandoff`, `ResultHandoff`, `ReviewHandoff`, `PlaytestVerdictHandoff`, and `AgentRunTelemetry` JSON via `python3 scripts/workflow.py validate <file.json>`.
+- **Automated AI Playtesting (`playtest:`):**
+  - *Aspect 1 (`playtest verify`):* Runs deterministic invariant, rollback fuzzing, and bot sweeps inside `VERIFYING` (failure routes to `DEBUGGING` and blocks `REVIEWING`).
+  - *Aspect 2 (`playtest critique --milestone <name> --tier <local|budget|balanced|frontier>`):* Compresses Aspect 1 telemetry into a token-capped Episode Digest (`<= 5,000` tokens) and evaluates contrasting personas from `workflow/playtest/personas/base_archetypes.yaml`. Strictly non-blocking advisory output (`PlaytestVerdictHandoff`) used at milestones or upstream `designer` gates.
 - **No fabrication:** Omit unmeasured token/cost/model fields in telemetry; never self-approve reviews; report unrun checks honestly.
 - **Personal memory (`memory` MCP):** Consult `memory_core` at session start and `memory_search` / `taste_rank` before preference-dependent choices; auto-resolve when confidence `>= 0.85` outside `escalate_domains` and cite `MEM-*` IDs in `ResultHandoff.preference_citations`.
 - **Git delivery:** Never commit or push directly to `main`; use `python3 scripts/workflow.py git-mr check` and `push-mr` (respecting `GIT_ENABLED`).

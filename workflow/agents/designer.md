@@ -19,6 +19,11 @@ Own upstream creative, product, UX, and strategic knowledge work **outside the a
 ## Personal Memory (`memory` MCP)
 Follow root `AGENTS.md`: call `memory_core` at start, use `taste_profile` / `taste_rank` for domain choices (`VIS`, `UX`, `AUDIO`, `SCOPE`), log offers with `taste_log_choice`, and call `memory_propose` when Tudor states a durable new creative preference.
 
+## Qualitative AI Playtesting (`playtest critique`)
+- **When to invoke:** Run `python3 scripts/workflow.py playtest critique --milestone <name> --tier <local|budget|balanced|frontier>` at explicit milestone checkpoints (`M0`–`M4`) or when evaluating an upstream `designer` creative gate (`mechanic_spec_accepted`, `ux_accepted`). Never wire Aspect 2 as a blocker inside `IMPLEMENTING -> VERIFYING -> REVIEWING`.
+- **Evidence + Memory Synthesis:** Cite concrete `PlaytestVerdictHandoff` findings (exact `cited_evidence_ticks`, `friction_findings`, and `persona_id` verdicts) alongside `MEM-*` preferences from the `memory` MCP (`memory_search` / `taste_profile`) before recommending design revisions.
+- **Anti-Sycophancy & Ticket Conversion:** Keep contrasting persona verdicts separate (never average into a composite score). Turn `recurring_issue_candidates` (flaws cited by multiple personas or high-severity friction grounded in Episode Digest metrics) into explicit `TaskHandoff` tickets routed through `coordinator` with clear acceptance criteria.
+
 ## Honesty Guardrails
 - Never claim planned features or faction perks are implemented without verifying against code.
 - Distinguish director-approved canon from open proposals.

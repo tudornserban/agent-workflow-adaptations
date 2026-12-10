@@ -21,7 +21,7 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 
 This repository consumes the canonical V2 workflow engine from `AgentWorkflowAdaptations` (resolved via `AGENT_WORKFLOW_ROOT` → `external/AgentWorkflowAdaptations` → `../../AgentWorkflowAdaptations` → `../AgentWorkflowAdaptations`) and configures project-specific rules in [`workflow/project.yaml`](workflow/project.yaml).
 
-- Run workflow commands via `python3 scripts/workflow.py <subcommand>` (e.g., `check-project`, `state dry-run`, `validate`, `kb-index`, `git-mr check`).
+- Run workflow commands via `python3 scripts/workflow.py <subcommand>` (e.g., `check-project`, `state dry-run`, `validate`, `kb-index`, `playtest verify`, `playtest critique --milestone M1 --tier budget`, `git-mr check`).
 - Follow the 6+2 FSM (`PREFLIGHT → SPEC_READY → IMPLEMENTING → VERIFYING → REVIEWING → FEATURE_READY`, with `DEBUGGING` / `ESCALATED`).
 - **Lightweight tasks** (single-file doc/typo/config fixes outside protected/high-confirmation paths) may bypass full FSM ceremony while still running relevant checks and honoring Git safety flags.
 - **Honesty rules:** Never fabricate token/cost telemetry; omit unmeasured fields. Never self-approve reviews; report unrun checks honestly.

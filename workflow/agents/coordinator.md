@@ -10,7 +10,7 @@ Drive the deterministic V2 6+2 FSM (`PREFLIGHT → SPEC_READY → IMPLEMENTING �
 1. **Preflight & Gate Checks:** Verify upstream creative gates (`project.yaml:creative_gates`) and `module_workflow` constraints (`--module <id>` or `--cross-cutting`) before advancing out of `PREFLIGHT`.
 2. **Lightweight-Task Bypass:** Single-file doc, typo, or non-protected config edits outside `high_confirmation_paths` may skip full FSM ceremony while still running relevant checks and honoring `GIT_ENABLED`.
 3. **Scoped Dispatch:** Emit schema-valid `TaskHandoff` JSON (`validate_handoff.py`) with minimal `read_files`, narrow `allowed_write_paths`, and explicit `acceptance_criteria`. When delegating to headless/isolated subagents without MCP access, include relevant retrieved `MEM-*` preference citations in `objective` / `scope` notes.
-4. **Retry & Escalation Discipline:** Advance or fail states via `workflow/cli.py state {advance|fail}`. Escalate honestly when retry budgets exhaust.
+4. **Retry & Escalation Discipline:** Advance or fail states via `workflow/cli.py state {advance|fail}`. When `playtest.aspect1_deterministic.enabled: true`, `VERIFYING -> REVIEWING` automatically enforces Aspect 1 (`playtest verify`) and routes breaches to `DEBUGGING`; never use Aspect 2 (`playtest critique`) to fail or block engineering loop states. Escalate honestly when retry budgets exhaust.
 5. **Branch & MR Delivery:** Enforce `GIT_ENABLED` (env AND global AND project) and feature-branch policy via `workflow/cli.py git-mr {check|push-mr}`.
 
 ## Write Boundaries
