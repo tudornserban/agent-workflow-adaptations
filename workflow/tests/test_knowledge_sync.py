@@ -46,7 +46,14 @@ def _init_bare_repo(path: Path) -> Path:
 
 class TestKnowledgeSync(unittest.TestCase):
     def test_two_machines_concurrent_sharded_writes_cross_cite_and_promote_without_conflicts(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
+        no_global_git_env = {
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "user.useConfigOnly",
+            "GIT_CONFIG_VALUE_0": "true",
+        }
+        with mock.patch.dict(os.environ, no_global_git_env, clear=False), tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             remote = _init_bare_repo(root / "agent-kb-state.git")
             kb_a = root / "machine-a" / ".workflow-kb"
@@ -77,7 +84,7 @@ class TestKnowledgeSync(unittest.TestCase):
                 body="Always pass -G Ninja when configuring CMake on macOS.",
                 promotion_candidate=True,
             )
-            self.assertTrue(note_a["sync"]["pushed"])
+            self.assertTrue(note_a["sync"]["pushed"], f"note_a sync failed: {note_a['sync']}")
             self.assertTrue((kb_a / "sync" / "episodic" / "mac-studio.jsonl").is_file())
 
             # Machine B writes note_b WITHOUT pulling first; push auto-rebases cleanly with zero conflicts.
@@ -90,8 +97,8 @@ class TestKnowledgeSync(unittest.TestCase):
                 body="Disable parallel LTO during low-RAM CI shader builds.",
                 promotion_candidate=True,
             )
-            self.assertTrue(note_b["sync"]["pushed"])
-            self.assertTrue(note_b["sync"]["rebased"])
+            self.assertTrue(note_b["sync"]["pushed"], f"note_b sync failed: {note_b['sync']}")
+            self.assertTrue(note_b["sync"]["rebased"], f"note_b sync did not rebase: {note_b['sync']}")
 
             # Machine A pulls & replays -> both notes are searchable on Machine A.
             cfg = load_project_config(repo_a, workflow_root=WORKFLOW_ROOT)
@@ -121,7 +128,7 @@ class TestKnowledgeSync(unittest.TestCase):
                 note_ids=[note_b["note_id"]],
                 promoted_to_relative="docs/adr/2026-12-10-shared-lesson.md",
             )
-            self.assertTrue(promo["sync"]["pushed"])
+            self.assertTrue(promo["sync"]["pushed"], f"promo sync failed: {promo['sync']}")
 
             # Machine B pulls & replays -> note_b is marked promoted (reuse_count == 1) and removed from active search,
             # while note_a remains active on Machine B.

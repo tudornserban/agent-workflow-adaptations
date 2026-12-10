@@ -29,6 +29,12 @@ _DEFAULT_BRANCH = "main"
 _DEFAULT_PULL_TTL_SECONDS = 300
 _GIT_TIMEOUT_SECONDS = 15
 _FALSE_ENV_VALUES = frozenset({"false", "0", "no", "off"})
+_GIT_IDENTITY_ARGS: tuple[str, ...] = (
+    "-c",
+    "user.name=Agent KB Sync",
+    "-c",
+    "user.email=kb-sync@local",
+)
 _SAFE_WRITER_RE = re.compile(r"[^a-z0-9_-]+")
 _SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 
@@ -334,6 +340,8 @@ def init_sync_repo(
         else:
             _run_git(["checkout", "-B", clean_branch], cwd=sync_dir)
 
+        _run_git(["config", "user.name", "Agent KB Sync"], cwd=sync_dir)
+        _run_git(["config", "user.email", "kb-sync@local"], cwd=sync_dir)
         (sync_dir / "episodic").mkdir(parents=True, exist_ok=True)
         wid = resolve_writer_id(base, explicit=writer_id, env=env)
         cfg_data = {
@@ -402,7 +410,10 @@ def pull_sync_repo(
             if rc_co != 0:
                 return {"ok": False, "skipped": False, "pulled": False, "offline": False, "error": err_co.strip()}
         else:
-            rc_pull, _, err_pull = _run_git(["pull", "--rebase", "--autostash", "origin", branch], cwd=sync_dir)
+            rc_pull, _, err_pull = _run_git(
+                [*_GIT_IDENTITY_ARGS, "pull", "--rebase", "--autostash", "origin", branch],
+                cwd=sync_dir,
+            )
             if rc_pull != 0:
                 _run_git(["rebase", "--abort"], cwd=sync_dir)
                 return {
@@ -449,10 +460,7 @@ def push_sync_repo(
             if rc_st == 0 and out_st.strip():
                 rc_cm, _, err_cm = _run_git(
                     [
-                        "-c",
-                        "user.name=Agent KB Sync",
-                        "-c",
-                        "user.email=kb-sync@local",
+                        *_GIT_IDENTITY_ARGS,
                         "commit",
                         "-m",
                         message,
@@ -485,7 +493,10 @@ def push_sync_repo(
         rc_push, _, err_push = _run_git(["push", "-u", "origin", f"HEAD:refs/heads/{branch}"], cwd=sync_dir)
         if rc_push != 0:
             # Retry once after pull --rebase when remote advanced (non-fast-forward).
-            rc_pull, _, err_pull = _run_git(["pull", "--rebase", "--autostash", "origin", branch], cwd=sync_dir)
+            rc_pull, _, err_pull = _run_git(
+                [*_GIT_IDENTITY_ARGS, "pull", "--rebase", "--autostash", "origin", branch],
+                cwd=sync_dir,
+            )
             if rc_pull == 0:
                 rc_push2, _, err_push2 = _run_git(["push", "-u", "origin", f"HEAD:refs/heads/{branch}"], cwd=sync_dir)
                 if rc_push2 == 0:
