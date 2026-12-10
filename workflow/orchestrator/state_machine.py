@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import posixpath
+import sqlite3
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -16,6 +17,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from workflow.config_loader import load_project_config
+from workflow.knowledge.promotion import build_feature_promotion_summary
+from workflow.knowledge.schema import resolve_kb_dir
 from workflow.tools.validate_handoff import validate_payload
 
 ADVANCE_TRANSITIONS: dict[str, str] = {
@@ -248,11 +251,46 @@ def _validate_handoff_if_present(handoff_path: Path | None, config: dict[str, An
     return payload
 
 
+def _maybe_attach_promotion_summary(
+    repo: Path,
+    cfg: dict[str, Any],
+    feature_id: str,
+    *,
+    kb_dir: Path | None,
+    require_candidate_or_postmortem: bool,
+    state_doc: dict[str, Any],
+    event_doc: dict[str, Any],
+) -> None:
+    """Attach non-blocking episodic promotion summary to return/event payloads if active notes exist."""
+    try:
+        wf_meta = (cfg.get("_meta") or {}).get("workflow_root")
+        resolved_kb_dir = resolve_kb_dir(
+            repo_root=repo,
+            workflow_root=Path(wf_meta) if wf_meta else None,
+            explicit_kb_dir=kb_dir,
+        )
+        project_id = str(cfg.get("project_id") or repo.name.lower())
+        specs_dir = str(cfg.get("specs_dir", "specs"))
+        summary = build_feature_promotion_summary(
+            resolved_kb_dir,
+            project_id,
+            feature_id,
+            specs_dir=specs_dir,
+            require_candidate_or_postmortem=require_candidate_or_postmortem,
+        )
+    except (OSError, ValueError, sqlite3.Error):
+        return
+    if summary is not None:
+        state_doc["episodic_promotion_summary"] = summary
+        event_doc["episodic_promotion_summary"] = summary
+
+
 def advance_feature(
     repo_root: Path,
     feature_id: str,
     handoff_path: Path | None = None,
     config: dict[str, Any] | None = None,
+    kb_dir: Path | None = None,
 ) -> dict[str, Any]:
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo)
@@ -302,18 +340,26 @@ def advance_feature(
         {"at": now, "action": "advance", "from_state": cur, "to_state": nxt}
     )
     _save_state(repo, feature_id, state_doc, cfg)
-    _append_event(
-        repo,
-        {
-            "at": now,
-            "action": "advance",
-            "feature_id": feature_id,
-            "from_state": cur,
-            "to_state": nxt,
-            "high_confirmation_zone": state_doc["high_confirmation_zone"],
-            "next_recommended_tier": state_doc["next_recommended_tier"],
-        },
-    )
+    event_doc: dict[str, Any] = {
+        "at": now,
+        "action": "advance",
+        "feature_id": feature_id,
+        "from_state": cur,
+        "to_state": nxt,
+        "high_confirmation_zone": state_doc["high_confirmation_zone"],
+        "next_recommended_tier": state_doc["next_recommended_tier"],
+    }
+    if nxt == "FEATURE_READY":
+        _maybe_attach_promotion_summary(
+            repo,
+            cfg,
+            feature_id,
+            kb_dir=kb_dir,
+            require_candidate_or_postmortem=False,
+            state_doc=state_doc,
+            event_doc=event_doc,
+        )
+    _append_event(repo, event_doc)
     return state_doc
 
 
@@ -324,6 +370,7 @@ def fail_feature(
     handoff_path: Path | None = None,
     wrong_assumptions: int = 0,
     config: dict[str, Any] | None = None,
+    kb_dir: Path | None = None,
 ) -> dict[str, Any]:
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo)
@@ -372,19 +419,26 @@ def fail_feature(
         {"at": now, "action": "fail", "from_state": cur, "to_state": nxt, "reason": reason}
     )
     _save_state(repo, feature_id, state_doc, cfg)
-    _append_event(
+    event_doc: dict[str, Any] = {
+        "at": now,
+        "action": "fail",
+        "feature_id": feature_id,
+        "from_state": cur,
+        "to_state": nxt,
+        "reason": reason,
+        "debug_retry_count": state_doc["debug_retry_count"],
+        "review_fail_count": state_doc["review_fail_count"],
+    }
+    _maybe_attach_promotion_summary(
         repo,
-        {
-            "at": now,
-            "action": "fail",
-            "feature_id": feature_id,
-            "from_state": cur,
-            "to_state": nxt,
-            "reason": reason,
-            "debug_retry_count": state_doc["debug_retry_count"],
-            "review_fail_count": state_doc["review_fail_count"],
-        },
+        cfg,
+        feature_id,
+        kb_dir=kb_dir,
+        require_candidate_or_postmortem=(nxt != "ESCALATED"),
+        state_doc=state_doc,
+        event_doc=event_doc,
     )
+    _append_event(repo, event_doc)
     return state_doc
 
 
@@ -440,11 +494,13 @@ def main(argv: list[str] | None = None) -> int:
     p_adv = sub.add_parser("advance", help="Advance a feature to its next state")
     p_adv.add_argument("feature_id")
     p_adv.add_argument("--handoff", default=None)
+    p_adv.add_argument("--kb-dir", default=None)
 
     p_fail = sub.add_parser("fail", help="Record a failure/retry or escalation")
     p_fail.add_argument("feature_id")
     p_fail.add_argument("--reason", required=True)
     p_fail.add_argument("--handoff", default=None)
+    p_fail.add_argument("--kb-dir", default=None)
 
     p_stat = sub.add_parser("status", help="Show current feature state")
     p_stat.add_argument("feature_id")
@@ -473,6 +529,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.feature_id,
                 handoff_path=Path(args.handoff) if args.handoff else None,
                 config=cfg,
+                kb_dir=Path(args.kb_dir) if args.kb_dir else None,
             )
         elif args.command == "fail":
             out = fail_feature(
@@ -481,6 +538,7 @@ def main(argv: list[str] | None = None) -> int:
                 reason=args.reason,
                 handoff_path=Path(args.handoff) if args.handoff else None,
                 config=cfg,
+                kb_dir=Path(args.kb_dir) if args.kb_dir else None,
             )
         else:
             out = get_status(repo, args.feature_id, config=cfg)

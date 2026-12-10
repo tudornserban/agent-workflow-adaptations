@@ -71,6 +71,15 @@ DEFAULT_ASSET_PROFILE: dict[str, Any] = {
     "custom_asset_classes": [],
 }
 
+DEFAULT_KNOWLEDGE_MEMORY: dict[str, Any] = {
+    "enabled": None,
+    "vector_backend": "sqlite_vec",
+    "modalities": ["text"],
+    "index_interfaces": True,
+    "interface_roots": ["src/interfaces", "core/interfaces", "ffi", "workflow/schemas"],
+    "episodic_ttl_days": 30,
+}
+
 
 def _strip_comment(line: str) -> str:
     in_single = False
@@ -426,6 +435,11 @@ def _apply_access_overrides(
             role_cfg["can_read"] = _dedupe_str_list(list(role_cfg.get("can_read", [])) + list(ov["add_can_read"]))
         if "default_tier" in ov and ov["default_tier"]:
             role_cfg["default_tier"] = str(ov["default_tier"])
+        if "knowledge_read" in ov and isinstance(ov["knowledge_read"], dict):
+            existing_kr = dict(role_cfg.get("knowledge_read") or {})
+            for kr_k, kr_v in ov["knowledge_read"].items():
+                existing_kr[kr_k] = copy.deepcopy(kr_v)
+            role_cfg["knowledge_read"] = existing_kr
     return roles
 
 
@@ -527,6 +541,15 @@ def load_project_config(
     if isinstance(raw_project.get("knowledge_index"), dict):
         kb_cfg.update(raw_project["knowledge_index"])
 
+    km_cfg = copy.deepcopy(DEFAULT_KNOWLEDGE_MEMORY)
+    if isinstance(raw_project.get("knowledge_memory"), dict):
+        for k, v in raw_project["knowledge_memory"].items():
+            km_cfg[k] = copy.deepcopy(v)
+    if km_cfg.get("enabled") is None:
+        km_cfg["enabled"] = bool(kb_cfg.get("enabled", True))
+    else:
+        km_cfg["enabled"] = bool(km_cfg["enabled"])
+
     mod_cfg = copy.deepcopy(DEFAULT_MODULE_WORKFLOW)
     if isinstance(raw_project.get("module_workflow"), dict):
         mod_cfg.update(raw_project["module_workflow"])
@@ -563,6 +586,7 @@ def load_project_config(
         "routing": model_routing,
         "pricing": model_pricing,
         "knowledge_index": kb_cfg,
+        "knowledge_memory": km_cfg,
         "module_workflow": mod_cfg,
         "preference_memory": pref_cfg,
         "asset_profile": asset_cfg,

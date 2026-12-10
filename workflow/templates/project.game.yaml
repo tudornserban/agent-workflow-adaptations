@@ -50,6 +50,11 @@ knowledge_index:
   enabled: true
   output_path: "docs/strategic/_index/manifest.json"
 
+knowledge_memory:
+  enabled: true
+  vector_backend: "sqlite_vec"
+  modalities: ["text"]
+
 preference_memory:
   enabled: true
   mcp_server: "memory"

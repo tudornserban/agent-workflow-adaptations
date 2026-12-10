@@ -61,7 +61,46 @@
           "replace_forbidden_write": { "type": "array", "items": { "type": "string" } },
           "add_can_read": { "type": "array", "items": { "type": "string" } },
           "replace_can_read": { "type": "array", "items": { "type": "string" } },
-          "default_tier": { "$ref": "common.schema.json#/$defs/model_tier" }
+          "default_tier": { "$ref": "common.schema.json#/$defs/model_tier" },
+          "knowledge_read": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cross_project_read": { "type": "string", "enum": ["none", "universe", "portfolio"] },
+              "allowed_doc_types": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "*",
+                    "strategic_doc",
+                    "design_doc",
+                    "epic",
+                    "spec",
+                    "adr",
+                    "art_bible",
+                    "qa_doc",
+                    "ci_doc",
+                    "user_doc",
+                    "workflow_doc",
+                    "game_asset",
+                    "game_asset_profile",
+                    "interface_contract",
+                    "episodic_note"
+                  ]
+                }
+              },
+              "allowed_kb_levels": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": ["*", "L0", "L1", "L2", "L3", "asset", "interface", "episodic"]
+                }
+              },
+              "include_episodic": { "type": "boolean" },
+              "max_fetch_tokens": { "type": "integer", "minimum": 1 }
+            }
+          }
         }
       }
     },
@@ -84,6 +123,22 @@
             }
           }
         }
+      }
+    },
+    "knowledge_memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "vector_backend": { "type": "string", "enum": ["none", "sqlite_blob", "sqlite_vec", "lancedb"] },
+        "modalities": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["text", "image", "audio"] }
+        },
+        "index_interfaces": { "type": "boolean" },
+        "interface_roots": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/repo_path" } },
+        "episodic_ttl_days": { "type": "integer", "minimum": 1 }
       }
     },
     "module_workflow": {

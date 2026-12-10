@@ -17,6 +17,7 @@ from workflow.tools import (
     check_upstream_divergence,
     evaluate_runs,
     git_mr,
+    kb_cli,
     validate_handoff,
 )
 
@@ -25,6 +26,7 @@ SUBCOMMANDS = {
     "validate": validate_handoff.main,
     "eval": evaluate_runs.main,
     "kb-index": build_knowledge_index.main,
+    "kb": kb_cli.main,
     "git-mr": git_mr.main,
     "divergence": check_upstream_divergence.main,
     "check-project": check_project.main,

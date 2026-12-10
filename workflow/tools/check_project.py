@@ -35,6 +35,35 @@ ASSET_PROFILE_KEYS = frozenset(
         "custom_asset_classes",
     }
 )
+VALID_VECTOR_BACKENDS = frozenset({"none", "sqlite_blob", "sqlite_vec", "lancedb"})
+VALID_MODALITIES = frozenset({"text", "image", "audio"})
+KNOWLEDGE_MEMORY_KEYS = frozenset(
+    {"enabled", "vector_backend", "modalities", "index_interfaces", "interface_roots", "episodic_ttl_days"}
+)
+VALID_CROSS_PROJECT_READ = frozenset({"none", "universe", "portfolio"})
+VALID_DOC_TYPES = frozenset(
+    {
+        "*",
+        "strategic_doc",
+        "design_doc",
+        "epic",
+        "spec",
+        "adr",
+        "art_bible",
+        "qa_doc",
+        "ci_doc",
+        "user_doc",
+        "workflow_doc",
+        "game_asset",
+        "game_asset_profile",
+        "interface_contract",
+        "episodic_note",
+    }
+)
+VALID_KB_LEVELS = frozenset({"*", "L0", "L1", "L2", "L3", "asset", "interface", "episodic"})
+KNOWLEDGE_READ_KEYS = frozenset(
+    {"cross_project_read", "allowed_doc_types", "allowed_kb_levels", "include_episodic", "max_fetch_tokens"}
+)
 
 VALID_MILESTONE_TIERS = frozenset({"M0", "M1", "M2", "M3", "M4"})
 VALID_ASSET_MEDIA = frozenset(
@@ -127,6 +156,77 @@ def _in_enum(val: Any, allowed: frozenset[str]) -> bool:
     return isinstance(val, str) and val in allowed
 
 
+def _validate_knowledge_memory(km: Any) -> list[str]:
+    """Validate raw knowledge_memory configuration block."""
+    if not isinstance(km, dict):
+        return ["knowledge_memory must be a mapping"]
+    errors: list[str] = []
+    for k in km:
+        if k not in KNOWLEDGE_MEMORY_KEYS:
+            errors.append(f"unknown key in knowledge_memory: {k}")
+    for bool_key in ("enabled", "index_interfaces"):
+        if bool_key in km and not isinstance(km[bool_key], bool):
+            errors.append(f"knowledge_memory.{bool_key} must be a boolean")
+    if "vector_backend" in km and not _in_enum(km["vector_backend"], VALID_VECTOR_BACKENDS):
+        errors.append(f"knowledge_memory.vector_backend must be one of {sorted(VALID_VECTOR_BACKENDS)}")
+    if "modalities" in km:
+        mods = km["modalities"]
+        if not isinstance(mods, list) or len(mods) == 0 or any(not _in_enum(m, VALID_MODALITIES) for m in mods):
+            errors.append(f"knowledge_memory.modalities must be a non-empty list of {sorted(VALID_MODALITIES)}")
+    if "interface_roots" in km:
+        roots = km["interface_roots"]
+        if not isinstance(roots, list):
+            errors.append("knowledge_memory.interface_roots must be a list of repo-relative paths")
+        else:
+            for idx, root in enumerate(roots):
+                _, path_err = normalize_repo_path(root)
+                if path_err:
+                    errors.append(f"knowledge_memory.interface_roots[{idx}]: {path_err}")
+    if "episodic_ttl_days" in km:
+        ttl = km["episodic_ttl_days"]
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
+            errors.append("knowledge_memory.episodic_ttl_days must be an integer >= 1")
+    return errors
+
+
+def _validate_access_overrides(ao: Any) -> list[str]:
+    """Validate access_overrides.<role>.knowledge_read configuration blocks."""
+    if not isinstance(ao, dict):
+        return ["access_overrides must be a mapping"]
+    errors: list[str] = []
+    for role_name, ov in ao.items():
+        if not isinstance(ov, dict):
+            errors.append(f"access_overrides.{role_name} must be a mapping")
+            continue
+        if "knowledge_read" not in ov:
+            continue
+        kr = ov["knowledge_read"]
+        ctx = f"access_overrides.{role_name}.knowledge_read"
+        if not isinstance(kr, dict):
+            errors.append(f"{ctx} must be a mapping")
+            continue
+        for k in kr:
+            if k not in KNOWLEDGE_READ_KEYS:
+                errors.append(f"unknown key in {ctx}: {k}")
+        if "cross_project_read" in kr and not _in_enum(kr["cross_project_read"], VALID_CROSS_PROJECT_READ):
+            errors.append(f"{ctx}.cross_project_read must be one of {sorted(VALID_CROSS_PROJECT_READ)}")
+        if "allowed_doc_types" in kr:
+            dts = kr["allowed_doc_types"]
+            if not isinstance(dts, list) or any(not _in_enum(dt, VALID_DOC_TYPES) for dt in dts):
+                errors.append(f"{ctx}.allowed_doc_types must be a list of {sorted(VALID_DOC_TYPES)}")
+        if "allowed_kb_levels" in kr:
+            lvls = kr["allowed_kb_levels"]
+            if not isinstance(lvls, list) or any(not _in_enum(lv, VALID_KB_LEVELS) for lv in lvls):
+                errors.append(f"{ctx}.allowed_kb_levels must be a list of {sorted(VALID_KB_LEVELS)}")
+        if "include_episodic" in kr and not isinstance(kr["include_episodic"], bool):
+            errors.append(f"{ctx}.include_episodic must be a boolean")
+        if "max_fetch_tokens" in kr:
+            mft = kr["max_fetch_tokens"]
+            if isinstance(mft, bool) or not isinstance(mft, int) or mft < 1:
+                errors.append(f"{ctx}.max_fetch_tokens must be an integer >= 1")
+    return errors
+
+
 def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
     """Validate raw parsed workflow/project.yaml dictionary against V2 schema rules."""
     errors: list[str] = []
@@ -213,6 +313,10 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
                     lv = ap[list_key]
                     if not isinstance(lv, list) or any(not isinstance(item, str) or not item.strip() for item in lv):
                         errors.append(f"asset_profile.{list_key} must be a list of non-empty strings")
+    if "knowledge_memory" in raw:
+        errors.extend(_validate_knowledge_memory(raw["knowledge_memory"]))
+    if "access_overrides" in raw:
+        errors.extend(_validate_access_overrides(raw["access_overrides"]))
     return errors
 
 
@@ -478,6 +582,7 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
             "project_type": None,
             "workflow_root": str(workflow_root) if workflow_root else None,
             "knowledge_index_enabled": False,
+            "knowledge_memory_enabled": False,
             "module_workflow_enabled": False,
             "errors": [str(exc)],
             "warnings": [],
@@ -547,12 +652,33 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
         elif has_explicit_manifest_path:
             warnings.append(f"asset_profile.manifest_path not found yet: {norm_manifest_rel}")
 
+    km_cfg = cfg.get("knowledge_memory") or {}
+    km_enabled = bool(km_cfg.get("enabled", True)) if isinstance(km_cfg, dict) else False
+    if isinstance(km_cfg, dict):
+        if km_cfg.get("vector_backend") == "lancedb":
+            warnings.append(
+                "knowledge_memory.vector_backend is 'lancedb' (optional plugin not installed in v1; runtime will fall back to SQLite)"
+            )
+        raw_modalities = km_cfg.get("modalities")
+        if isinstance(raw_modalities, list):
+            extra_modalities = [m for m in raw_modalities if m != "text"]
+            if extra_modalities:
+                warnings.append(
+                    f"knowledge_memory.modalities includes {extra_modalities} (multimodal embedders are optional future plugins; runtime will index 'text' only)"
+                )
+        elif raw_modalities is not None:
+            if not any("knowledge_memory.modalities" in e for e in errors):
+                errors.append(
+                    f"knowledge_memory.modalities must be a non-empty list of {sorted(VALID_MODALITIES)}"
+                )
+
     return {
         "ok": len(errors) == 0,
         "project_id": cfg.get("project_id"),
         "project_type": cfg.get("project_type"),
         "workflow_root": (cfg.get("_meta") or {}).get("workflow_root"),
         "knowledge_index_enabled": bool((cfg.get("knowledge_index") or {}).get("enabled", True)),
+        "knowledge_memory_enabled": km_enabled,
         "module_workflow_enabled": bool(mod_cfg.get("enabled", False)),
         "errors": errors,
         "warnings": warnings,

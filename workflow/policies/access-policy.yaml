@@ -11,46 +11,100 @@ roles:
     can_read: ["*"]
     can_write: ["specs/", "workflow/logs/", "docs/plans/"]
     forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["*"]
+      allowed_kb_levels: ["*"]
+      include_episodic: true
+      max_fetch_tokens: 5000
   planner:
     default_tier: balanced
     can_read: ["*"]
     can_write: ["specs/", "docs/specs/", "docs/adr/", "docs/plans/"]
     forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/"]
+    knowledge_read:
+      cross_project_read: "universe"
+      allowed_doc_types: ["strategic_doc", "design_doc", "epic", "spec", "adr", "interface_contract", "workflow_doc", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "interface", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 4000
   implementer:
     default_tier: fast
     can_read: ["*"]
     can_write: ["src/", "tests/", "core/", "client/", "Source/", "data/", "app/src/"]
     forbidden_write: [".git/", ".env", ".env.local"]
+    knowledge_read:
+      cross_project_read: "none"
+      allowed_doc_types: ["spec", "adr", "interface_contract", "qa_doc", "episodic_note"]
+      allowed_kb_levels: ["L3", "interface", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 2500
   reviewer:
     default_tier: reasoning
     can_read: ["*"]
     can_write: ["specs/", "workflow/logs/"]
     forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "CMakeLists.txt"]
+    knowledge_read:
+      cross_project_read: "none"
+      allowed_doc_types: ["spec", "adr", "interface_contract", "qa_doc", "strategic_doc", "episodic_note"]
+      allowed_kb_levels: ["L1", "L3", "interface", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 4000
   designer:
     default_tier: balanced
     can_read: ["*"]
     can_write: ["docs/strategic/", "docs/design/", "docs/epics/", "docs/user/", "balance/"]
     forbidden_write: ["src/", "core/", "Source/", "app/src/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["strategic_doc", "design_doc", "epic", "art_bible", "game_asset", "game_asset_profile", "user_doc", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "asset", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 6000
   asset-planner:
     default_tier: balanced
     can_read: ["*"]
     can_write: ["docs/art/", "docs/asset-briefs/"]
     forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "data/", "CMakeLists.txt"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["game_asset", "game_asset_profile", "art_bible", "strategic_doc", "design_doc", "epic", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "asset", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 6000
   creative-producer:
     default_tier: balanced
     can_read: ["*"]
     can_write: ["assets/", "docs/art/", "docs/asset-briefs/", "data/"]
     forbidden_write: ["src/", "core/", "Source/", "CMakeLists.txt"]
+    knowledge_read:
+      cross_project_read: "universe"
+      allowed_doc_types: ["game_asset", "game_asset_profile", "art_bible", "design_doc", "spec", "episodic_note"]
+      allowed_kb_levels: ["L1", "L2", "L3", "asset", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 4000
   infra:
     default_tier: balanced
     can_read: ["*"]
     can_write: [".gitlab-ci.yml", ".github/", "CMakeLists.txt", "cmake/", "scripts/", "docs/ci/", "gradle/"]
     forbidden_write: ["docs/strategic/", "docs/design/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["ci_doc", "qa_doc", "adr", "workflow_doc", "interface_contract", "episodic_note"]
+      allowed_kb_levels: ["L3", "interface", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 4000
   workflow-architect:
     default_tier: reasoning
     can_read: ["*"]
     can_write: ["AGENTS.md", "workflow/", "docs/migrations/", "docs/adr/", "skills/", "mcp/"]
     forbidden_write: ["src/", "core/", "Source/", "app/src/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["*"]
+      allowed_kb_levels: ["*"]
+      include_episodic: true
+      max_fetch_tokens: 6000
 
 project_type_presets:
   game:
