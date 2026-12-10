@@ -17,6 +17,7 @@ from workflow.knowledge.chunkers import (
     chunk_interface_file,
     chunk_markdown_file,
 )
+from workflow.knowledge.episodic import ensure_episodic_replayed, sync_promoted_edges
 from workflow.knowledge.schema import kb_paths, open_kb_connection, resolve_kb_dir
 from workflow.knowledge.vector_backend import (
     Embedder,
@@ -493,6 +494,8 @@ def _resolve_chunk_edges(conn: sqlite3.Connection) -> int:
                 """,
                 updates,
             )
+    with conn:
+        sync_promoted_edges(conn)
     return len(updates)
 
 
@@ -827,6 +830,13 @@ def index_repo(
         else:
             backend = NoopVectorBackend()
 
+        ensure_episodic_replayed(
+            resolved_kb_dir,
+            conn,
+            vector_backend=backend,
+            embedder=embedder,
+        )
+
         report = _index_single_repo_with_conn(
             conn,
             repo,
@@ -895,6 +905,12 @@ def index_workspace(
     conn = open_kb_connection(db_path)
     try:
         backend: VectorBackend = vector_backend if vector_backend is not None else NoopVectorBackend()
+        ensure_episodic_replayed(
+            resolved_kb_dir,
+            conn,
+            vector_backend=backend,
+            embedder=embedder,
+        )
         for repo in repos:
             try:
                 cfg = load_project_config(repo, workflow_root=wf_root)
