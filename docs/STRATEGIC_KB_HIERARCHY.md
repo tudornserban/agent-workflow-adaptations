@@ -17,6 +17,7 @@ Alongside the legacy `manifest.json` builder, V2 includes a stdlib-only SQLite-f
 - **3-Stage Progressive Retrieval:** `kb_toc` → `kb_query` (`FTS5 + VectorBackend + RRF` + `chunk_edges`) → `kb_fetch` (IDOR-checked, `token_budget`-bounded, optional `parent`/`edges_1hop` neighbors).
 - **Hard Role Read Scoping:** Configured per role via `workflow/policies/access-policy.yaml:roles.<role>.knowledge_read` (and per-repo `access_overrides.<role>.knowledge_read`), with optional HMAC-SHA256 `coordinator`-minted `scope_token`s (`kb_mint_scope_token`).
 - **Episodic Memory & Promotion-to-Git:** Runtime learnings written via `kb_note_write` / `kb note write` are tagged `[EPISODIC — unverified]` with TTL, auto-cited on fetch, surfaced non-blockingly on `FEATURE_READY` and `ESCALATED` FSM transitions, and promoted back to Git via `kb_promote_queue` → `kb_promote_draft` (`append` | `new_version` for Markdown; draft-only for `.yaml`) → `kb_promote_mark`.
+- **Multi-Machine / Remote-Agent Episodic Sync:** Optional sharded private Git state repo (`python3 workflow/cli.py kb sync init <private-repo-url>`) writes per-machine shards under `.workflow-kb/sync/episodic/<writer_id>.jsonl`, auto-pulling (TTL-gated) on reads/sync and auto-pushing offline-safely on episodic writes/citations/promotions with conflict-free CRDT replay.
 - **Multimodal & Vector Upgrade Seam:** Configured per repo via `workflow/project.yaml:knowledge_memory` (`enabled`, `vector_backend`, `modalities`, `index_interfaces`, `interface_roots`, `episodic_ttl_days`), using named `embedding_spaces` + `VectorBackend` Protocol (`NoopVectorBackend`, `SqliteBlobVectorBackend`, optional MCP `SqliteVecBackend` + `FastEmbedTextEmbedder`, and future `image`/`audio` or `lancedb` extensions).
 
 ```bash
@@ -24,6 +25,7 @@ Alongside the legacy `manifest.json` builder, V2 includes a stdlib-only SQLite-f
 python3 workflow/cli.py --repo-root . kb index
 python3 workflow/cli.py --repo-root . kb toc --role coordinator
 python3 workflow/cli.py --repo-root . kb search "status effects" --role planner
+python3 workflow/cli.py --repo-root . kb sync status
 python3 workflow/cli.py --repo-root . kb status
 ```
 

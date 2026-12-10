@@ -14,14 +14,18 @@ from workflow.knowledge.episodic import (
     _delete_active_chunks,
     _delete_backend_vectors,
     _format_iso_utc,
+    _maybe_auto_push,
     _parse_iso_utc,
     _row_to_note_dict,
+    _store_episodic_fingerprint,
     _utc_now,
     ensure_episodic_replayed,
+    maybe_pull_and_replay,
     sync_promoted_edges,
 )
 from workflow.knowledge.policy import ScopeContext, compile_scope_sql
 from workflow.knowledge.schema import kb_paths, open_kb_connection
+from workflow.knowledge.sync import is_sync_active, list_episodic_log_paths
 from workflow.knowledge.vector_backend import VectorBackend
 from workflow.tools.validate_handoff import _matches_prefix_ci, normalize_repo_path
 
@@ -266,7 +270,7 @@ def build_feature_promotion_summary(
 ) -> dict[str, Any] | None:
     """Return a non-blocking promotion summary for active feature episodic notes, or ``None``."""
     paths = kb_paths(kb_dir)
-    if not paths["db_path"].is_file() and not paths["episodic_path"].is_file():
+    if not paths["db_path"].is_file() and not list_episodic_log_paths(kb_dir):
         return None
 
     clean_project_id = str(project_id or "").strip()
@@ -347,7 +351,7 @@ def promote_queue(
         raise ValueError("limit must be a positive integer")
 
     paths = kb_paths(kb_dir)
-    if not paths["db_path"].is_file() and not paths["episodic_path"].is_file():
+    if not paths["db_path"].is_file() and not list_episodic_log_paths(kb_dir) and not is_sync_active(kb_dir):
         return {"total_active": 0, "items": [], "truncated": False}
 
     if (
@@ -381,7 +385,7 @@ def promote_queue(
 
     conn = open_kb_connection(paths["db_path"])
     try:
-        ensure_episodic_replayed(kb_dir, conn, now_utc=now_dt)
+        maybe_pull_and_replay(kb_dir, conn, now_utc=now_dt)
         rows = conn.execute(sql, params).fetchall()
     finally:
         conn.close()
@@ -446,7 +450,7 @@ def promote_draft(
     paths = kb_paths(kb_dir)
     conn = open_kb_connection(paths["db_path"])
     try:
-        ensure_episodic_replayed(kb_dir, conn)
+        maybe_pull_and_replay(kb_dir, conn)
         notes_by_id: dict[str, dict[str, Any]] = {}
         for idx in range(0, len(ordered_ids), _SQLITE_IN_BATCH_SIZE):
             batch = ordered_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
@@ -457,6 +461,17 @@ def promote_draft(
             ).fetchall()
             for r in rows:
                 notes_by_id[str(r["note_id"])] = _row_to_note_dict(r)
+        if any(nid not in notes_by_id for nid in ordered_ids) and is_sync_active(kb_dir):
+            maybe_pull_and_replay(kb_dir, conn, force=True)
+            for idx in range(0, len(ordered_ids), _SQLITE_IN_BATCH_SIZE):
+                batch = ordered_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
+                ph = ",".join("?" for _ in batch)
+                rows = conn.execute(
+                    f"SELECT * FROM episodic_notes WHERE note_id IN ({ph})",
+                    batch,
+                ).fetchall()
+                for r in rows:
+                    notes_by_id[str(r["note_id"])] = _row_to_note_dict(r)
     finally:
         conn.close()
 
@@ -562,7 +577,7 @@ def promote_mark(
     owns_conn = conn is None
     active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend)
+        maybe_pull_and_replay(kb_dir, active_conn, vector_backend=vector_backend)
         rows_by_id: dict[str, sqlite3.Row] = {}
         for idx in range(0, len(ordered_ids), _SQLITE_IN_BATCH_SIZE):
             batch = ordered_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
@@ -573,6 +588,17 @@ def promote_mark(
             ).fetchall()
             for r in rows:
                 rows_by_id[str(r["note_id"])] = r
+        if any(nid not in rows_by_id for nid in ordered_ids) and is_sync_active(kb_dir):
+            maybe_pull_and_replay(kb_dir, active_conn, force=True, vector_backend=vector_backend)
+            for idx in range(0, len(ordered_ids), _SQLITE_IN_BATCH_SIZE):
+                batch = ordered_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
+                ph = ",".join("?" for _ in batch)
+                rows = active_conn.execute(
+                    f"SELECT * FROM episodic_notes WHERE note_id IN ({ph})",
+                    batch,
+                ).fetchall()
+                for r in rows:
+                    rows_by_id[str(r["note_id"])] = r
 
         missing = [nid for nid in ordered_ids if nid not in rows_by_id]
         if missing:
@@ -608,9 +634,10 @@ def promote_mark(
                 [(norm_rel, now_iso, nid) for nid in ordered_ids],
             )
             edges_inserted = sync_promoted_edges(active_conn)
+            _store_episodic_fingerprint(kb_dir, active_conn)
         _delete_backend_vectors(deleted_ids, vector_backend)
 
-        return {
+        out: dict[str, Any] = {
             "promoted_count": len(ordered_ids),
             "note_ids": ordered_ids,
             "promoted_to_relative": norm_rel,
@@ -620,3 +647,8 @@ def promote_mark(
     finally:
         if owns_conn:
             active_conn.close()
+
+    sync_res = _maybe_auto_push(kb_dir, message=f"kb: promote {len(ordered_ids)} note(s) to {norm_rel}")
+    if sync_res is not None:
+        out["sync"] = sync_res
+    return out

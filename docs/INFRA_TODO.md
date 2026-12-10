@@ -47,4 +47,4 @@ _Add rows here as backlog items appear._
 
 | Item | Notes |
 |------|--------|
-| | |
+| **Remote `workspace-agent` MCP on Hetzner VPS (`game`)** | Option 1 from multi-machine KB sync discussion: once the Hetzner VPS is updated, host `mcp/workspace_agent_mcp/server.py` over Streamable HTTP/HTTPS (behind Tailscale/auth token) with shallow repo mirrors + webhook/cron `kb index` so remote cloud agents get full cross-game canonical search without cloning all repos. |

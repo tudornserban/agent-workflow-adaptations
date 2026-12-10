@@ -48,6 +48,17 @@ python3 -m venv .venv
 
 If `sqlite-vec` or `fastembed` are not installed, `vector_runtime.py` gracefully falls back to stdlib `SqliteBlobVectorBackend` / lexical FTS5 without failing server startup.
 
+## Multi-Machine & Remote Agent Sync (Option 2 — Sharded Private Git Repo)
+
+Canonical knowledge (docs, specs, ADRs, `asset-manifest.yaml`, interfaces) syncs through each repository's Git remote. To automatically sync unpromoted episodic notes across multiple machines and remote agents without SQLite WAL conflicts or manual sync steps, bind a private Git state repository once per machine:
+
+```bash
+python3 workflow/cli.py --repo-root . kb sync init https://github.com/<user>/agent-kb-state.git
+```
+
+- Each machine/agent appends only to its own shard (`<kb_dir>/sync/episodic/<writer_id>.jsonl`), auto-commits + auto-pushes on episodic writes/citations/promotions (offline-safe: commits locally and flushes on the next online sync), and auto-pulls on reads/sync (`pull_ttl_seconds: 300`).
+- Env overrides: `AGENT_WORKFLOW_KB_WRITER_ID`, `AGENT_WORKFLOW_KB_SYNC_ENABLED=false` (killswitch), `AGENT_WORKFLOW_KB_SYNC_PULL_TTL_SECONDS`, `AGENT_WORKFLOW_KB_SYNC_AUTO_PUSH`.
+
 ## Client Configuration (JSON / TOML)
 
 Use the same stdio command in **Antigravity**, **Claude Code** (`claude mcp add`), **Cursor** (`.cursor/mcp.json`), **Windsurf**, or **Codex**:

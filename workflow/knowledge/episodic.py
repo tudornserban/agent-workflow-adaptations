@@ -17,6 +17,16 @@ except ImportError:  # pragma: no cover - non-POSIX fallback
     fcntl = None  # type: ignore[assignment]
 
 from workflow.knowledge.schema import kb_paths, open_kb_connection
+from workflow.knowledge.sync import (
+    active_episodic_write_path,
+    compute_episodic_fingerprint,
+    is_sync_active,
+    list_episodic_log_paths,
+    load_sync_config,
+    pull_sync_repo,
+    push_sync_repo,
+    resolve_writer_id,
+)
 from workflow.knowledge.vector_backend import (
     Embedder,
     SqliteBlobVectorBackend,
@@ -39,6 +49,13 @@ _DEFAULT_60D_KINDS: frozenset[str] = frozenset({"failure_postmortem", "decision_
 _EPISODIC_BADGE = "[EPISODIC — unverified]"
 _SQLITE_IN_BATCH_SIZE = 500
 _MAX_SUMMARY_CHARS = 200
+_EVENT_PHASE_ORDER: dict[str, int] = {
+    "create": 0,
+    "cite": 1,
+    "extend_ttl": 1,
+    "retract": 2,
+    "promote": 2,
+}
 
 
 def _utc_now(now_utc: datetime | None = None) -> datetime:
@@ -120,13 +137,28 @@ def _build_embed_text(note: dict[str, Any]) -> str:
 
 
 def _append_episodic_events(kb_dir: Path, events: list[dict[str, Any]]) -> Path:
-    episodic_path = kb_paths(kb_dir)["episodic_path"]
+    episodic_path = active_episodic_write_path(kb_dir)
     episodic_path.parent.mkdir(parents=True, exist_ok=True)
+    sync_on = is_sync_active(kb_dir)
+    wid: str | None = None
+    if sync_on or os.environ.get("AGENT_WORKFLOW_KB_WRITER_ID", "").strip():
+        wid = resolve_writer_id(kb_dir)
+
+    stamped: list[dict[str, Any]] = []
+    for raw_ev in events:
+        ev = dict(raw_ev)
+        if wid is not None:
+            ev.setdefault("writer_id", wid)
+            ev.setdefault("event_id", f"{wid}:{secrets.token_hex(6)}")
+        else:
+            ev.setdefault("event_id", f"ev-{secrets.token_hex(6)}")
+        stamped.append(ev)
+
     with episodic_path.open("a", encoding="utf-8") as fh:
         if fcntl is not None:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
         try:
-            for ev in events:
+            for ev in stamped:
                 fh.write(json.dumps(ev, ensure_ascii=False, separators=(",", ":")) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
@@ -134,6 +166,23 @@ def _append_episodic_events(kb_dir: Path, events: list[dict[str, Any]]) -> Path:
             if fcntl is not None:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
     return episodic_path
+
+
+def _store_episodic_fingerprint(kb_dir: Path, conn: sqlite3.Connection) -> None:
+    fp = compute_episodic_fingerprint(kb_dir)
+    conn.execute(
+        "INSERT OR REPLACE INTO kb_meta(key, value) VALUES ('episodic_fingerprint', ?)",
+        (fp,),
+    )
+
+
+def _maybe_auto_push(kb_dir: Path, *, message: str) -> dict[str, Any] | None:
+    if not is_sync_active(kb_dir):
+        return None
+    cfg = load_sync_config(kb_dir)
+    if not bool(cfg.get("auto_push", True)):
+        return None
+    return push_sync_repo(kb_dir, message=message)
 
 
 def _read_episodic_events(episodic_path: Path) -> list[dict[str, Any]]:
@@ -400,12 +449,15 @@ def ensure_episodic_replayed(
     embedder: Embedder | None = None,
     now_utc: datetime | None = None,
 ) -> dict[str, int] | None:
-    """Replay ``episodic.jsonl`` when ``episodic_notes`` is empty and the JSONL log exists."""
-    episodic_path = kb_paths(kb_dir)["episodic_path"]
-    if not episodic_path.is_file():
+    """Replay all episodic JSONL logs when DB is empty or shard fingerprints changed."""
+    log_paths = list_episodic_log_paths(kb_dir)
+    if not log_paths:
         return None
+    fp = compute_episodic_fingerprint(kb_dir)
+    fp_row = conn.execute("SELECT value FROM kb_meta WHERE key = 'episodic_fingerprint'").fetchone()
+    stored_fp = str(fp_row["value"]) if fp_row is not None else None
     count = int(conn.execute("SELECT COUNT(*) FROM episodic_notes").fetchone()[0])
-    if count > 0:
+    if count > 0 and stored_fp == fp:
         return None
     return replay_episodic_log(
         kb_dir,
@@ -414,6 +466,29 @@ def ensure_episodic_replayed(
         embedder=embedder,
         now_utc=now_utc,
     )
+
+
+def maybe_pull_and_replay(
+    kb_dir: Path,
+    conn: sqlite3.Connection,
+    *,
+    force: bool = False,
+    vector_backend: VectorBackend | None = None,
+    embedder: Embedder | None = None,
+    now_utc: datetime | None = None,
+) -> dict[str, Any]:
+    """Pull remote episodic shards (TTL-gated unless ``force=True``) and replay if changed."""
+    pull_res: dict[str, Any] | None = None
+    if is_sync_active(kb_dir):
+        pull_res = pull_sync_repo(kb_dir, force=force)
+    replayed = ensure_episodic_replayed(
+        kb_dir,
+        conn,
+        vector_backend=vector_backend,
+        embedder=embedder,
+        now_utc=now_utc,
+    )
+    return {"pull": pull_res, "replayed": replayed}
 
 
 def sync_promoted_edges(conn: sqlite3.Connection) -> int:
@@ -575,11 +650,15 @@ def write_note(
         with active_conn:
             _insert_episodic_note_row(active_conn, note)
             vec_item = _insert_episodic_chunk(active_conn, note)
+            _store_episodic_fingerprint(kb_dir, active_conn)
         _upsert_episodic_vectors(active_conn, [vec_item], vector_backend=vector_backend, embedder=embedder)
     finally:
         if owns_conn:
             active_conn.close()
 
+    sync_res = _maybe_auto_push(kb_dir, message=f"kb: add episodic note {note_id}")
+    if sync_res is not None:
+        note["sync"] = sync_res
     return note
 
 
@@ -623,6 +702,8 @@ def record_citations(kb_dir: Path, note_ids: list[str]) -> int:
                 "UPDATE episodic_notes SET reuse_count = reuse_count + 1, updated_at = ? WHERE note_id = ?",
                 [(now_iso, nid) for nid in existing],
             )
+            _store_episodic_fingerprint(kb_dir, conn)
+        _maybe_auto_push(kb_dir, message=f"kb: cite {len(existing)} episodic note(s)")
         return len(existing)
     finally:
         conn.close()
@@ -652,11 +733,17 @@ def retract_note(
     owns_conn = conn is None
     active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend)
+        maybe_pull_and_replay(kb_dir, active_conn, vector_backend=vector_backend)
         row = active_conn.execute(
             "SELECT * FROM episodic_notes WHERE note_id = ?",
             (clean_note_id,),
         ).fetchone()
+        if row is None and is_sync_active(kb_dir):
+            maybe_pull_and_replay(kb_dir, active_conn, force=True, vector_backend=vector_backend)
+            row = active_conn.execute(
+                "SELECT * FROM episodic_notes WHERE note_id = ?",
+                (clean_note_id,),
+            ).fetchone()
         if row is None:
             raise ValueError(f"Episodic note not found: {clean_note_id!r}")
 
@@ -697,6 +784,7 @@ def retract_note(
                 """,
                 (clean_reason, now_iso, clean_note_id),
             )
+            _store_episodic_fingerprint(kb_dir, active_conn)
         _delete_backend_vectors(deleted_ids, vector_backend)
 
         updated = active_conn.execute(
@@ -704,10 +792,15 @@ def retract_note(
             (clean_note_id,),
         ).fetchone()
         assert updated is not None
-        return _row_to_note_dict(updated)
+        out = _row_to_note_dict(updated)
     finally:
         if owns_conn:
             active_conn.close()
+
+    sync_res = _maybe_auto_push(kb_dir, message=f"kb: retract episodic note {clean_note_id}")
+    if sync_res is not None:
+        out["sync"] = sync_res
+    return out
 
 
 def gc_expired(
@@ -762,10 +855,31 @@ def replay_episodic_log(
     embedder: Embedder | None = None,
     now_utc: datetime | None = None,
 ) -> dict[str, int]:
-    """Deterministically fold ``episodic.jsonl`` into SQLite tables, FTS5, and vectors."""
-    episodic_path = kb_paths(kb_dir)["episodic_path"]
-    events = _read_episodic_events(episodic_path)
+    """Deterministically fold all episodic JSONL shards into SQLite tables, FTS5, and vectors."""
     now_dt = _utc_now(now_utc)
+    raw_events: list[tuple[datetime, int, str, str, int, dict[str, Any]]] = []
+    seen_event_ids: set[str] = set()
+    seq_idx = 0
+    for log_path in list_episodic_log_paths(kb_dir):
+        for ev in _read_episodic_events(log_path):
+            ev_id = str(ev.get("event_id") or "").strip()
+            if ev_id:
+                if ev_id in seen_event_ids:
+                    continue
+                seen_event_ids.add(ev_id)
+            etype = str(ev.get("event") or "").strip()
+            ev_at_str = str(ev.get("at") or _format_iso_utc(now_dt))
+            try:
+                ev_at_dt = _parse_iso_utc(ev_at_str)
+            except ValueError:
+                ev_at_dt = now_dt
+            phase = _EVENT_PHASE_ORDER.get(etype, 1)
+            writer = str(ev.get("writer_id") or "")
+            raw_events.append((ev_at_dt, phase, writer, ev_id, seq_idx, ev))
+            seq_idx += 1
+
+    raw_events.sort(key=lambda item: (item[0], item[1], item[2], item[3], item[4]))
+    events = [item[5] for item in raw_events]
 
     notes_by_id: dict[str, dict[str, Any]] = {}
     for ev in events:
@@ -865,6 +979,7 @@ def replay_episodic_log(
             elif status == "expired":
                 expired_count += 1
         sync_promoted_edges(conn)
+        _store_episodic_fingerprint(kb_dir, conn)
 
     _delete_backend_vectors(deleted_ids, vector_backend)
     vec_upserted = _upsert_episodic_vectors(
