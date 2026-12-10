@@ -7,6 +7,7 @@ import binascii
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -309,7 +310,7 @@ def verify_scope_token(kb_dir: Path, token: str) -> dict[str, Any]:
             raise ValueError(f"scope_token missing required claim: {key}")
 
     exp = claims["exp"]
-    if isinstance(exp, bool) or not isinstance(exp, (int, float)):
+    if isinstance(exp, bool) or not isinstance(exp, (int, float)) or not math.isfinite(float(exp)):
         raise ValueError("Invalid scope_token exp claim")
     if float(exp) <= time.time():
         raise ValueError("scope_token has expired")
@@ -397,14 +398,11 @@ def resolve_scope(
         )
 
     token_universe = _normalize_optional_str(claims.get("universe"))
-    if token_universe is not None:
-        if req_universe is not None and req_universe != token_universe:
-            raise PermissionError(
-                f"Caller universe {req_universe!r} cannot override scope_token universe {token_universe!r}"
-            )
-        eff_universe = token_universe
-    else:
-        eff_universe = _infer_universe(config, token_project_id, req_universe)
+    eff_universe = token_universe if token_universe is not None else _infer_universe(config, token_project_id, None)
+    if req_universe is not None and req_universe != eff_universe:
+        raise PermissionError(
+            f"Caller universe {req_universe!r} cannot override or widen scope_token universe {eff_universe!r}"
+        )
 
     token_module_id = _normalize_optional_str(claims.get("module_id"))
     if token_module_id is not None:

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import os
 import stat
@@ -321,6 +323,42 @@ class TestKnowledgePolicy(unittest.TestCase):
             # Token with module_id=None can be narrowed by caller, never widened
             narrowed = resolve_scope("planner", cfg, kb_dir=kb_dir, module_id="physics", scope_token=planner_minted["token"])
             self.assertEqual(narrowed.module_id, "physics")
+
+            # Token with universe=None (and cross_project_read="universe") cannot be widened by caller universe=
+            self.assertIsNone(planner_claims["universe"])
+            with self.assertRaises(PermissionError):
+                resolve_scope(
+                    "planner",
+                    cfg,
+                    kb_dir=kb_dir,
+                    universe="neon",
+                    scope_token=planner_minted["token"],
+                )
+
+            # Non-finite exp (NaN / Inf) must be rejected even with a valid signature
+            secret = key_path.read_bytes()
+            nan_b64 = base64.urlsafe_b64encode(
+                json.dumps(
+                    {
+                        "role": "implementer",
+                        "project_id": "game-a",
+                        "cross_project_read": "none",
+                        "allowed_doc_types": ["spec"],
+                        "allowed_kb_levels": ["L3"],
+                        "max_fetch_tokens": 100,
+                        "exp": 0,
+                    }
+                )
+                .replace('"exp": 0', '"exp": NaN')
+                .encode("utf-8")
+            ).rstrip(b"=").decode("ascii")
+            nan_sig = (
+                base64.urlsafe_b64encode(hmac.new(secret, nan_b64.encode("ascii"), hashlib.sha256).digest())
+                .rstrip(b"=")
+                .decode("ascii")
+            )
+            with self.assertRaises(ValueError):
+                verify_scope_token(kb_dir, f"{nan_b64}.{nan_sig}")
 
             # Missing .scope_key fails closed
             empty_kb = Path(tmp) / "missing-key-kb"
