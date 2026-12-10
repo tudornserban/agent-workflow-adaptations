@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,14 +16,44 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from mcp.workspace_agent_mcp.vector_runtime import SqliteVecBackend, build_vector_runtime
 from workflow.config_loader import load_project_config
+from workflow.knowledge import query as kb_query_mod
+from workflow.knowledge.episodic import (
+    ensure_episodic_replayed,
+    record_citations,
+    retract_note,
+    write_note,
+)
+from workflow.knowledge.indexer import _discover_workspace_repos, index_repo, index_workspace
+from workflow.knowledge.policy import (
+    ScopeContext,
+    compile_scope_sql,
+    mint_scope_token,
+    resolve_scope,
+)
+from workflow.knowledge.promotion import promote_draft, promote_mark, promote_queue
+from workflow.knowledge.schema import kb_paths, open_kb_connection, resolve_kb_dir
+from workflow.knowledge.vector_backend import (
+    Embedder,
+    NoopVectorBackend,
+    SqliteBlobVectorBackend,
+    VectorBackend,
+)
 from workflow.orchestrator import state_machine
 from workflow.tools import build_knowledge_index, evaluate_runs, validate_handoff
 
-_AUDIT_ROLES = frozenset({"coordinator", "designer", "workflow-architect", "reviewer"})
-_KB_REBUILD_ROLES = frozenset({"designer", "coordinator", "workflow-architect"})
+_AUDIT_ROLES = frozenset({"coordinator", "designer", "asset-planner", "workflow-architect", "reviewer"})
+_KB_REBUILD_ROLES = frozenset({"designer", "coordinator", "asset-planner", "workflow-architect"})
 _PROFILER_WRITE_ROLES = frozenset({"designer", "coordinator"})
 _TRANSITION_ROLES = frozenset({"coordinator"})
+_KB_SYNC_ROLES = frozenset({"coordinator", "designer", "asset-planner", "creative-producer", "workflow-architect"})
+_KB_STEWARD_ROLES = frozenset({"coordinator", "designer", "workflow-architect"})
+_KB_PROMOTE_MARK_ROLES = frozenset(
+    {"coordinator", "designer", "planner", "asset-planner", "infra", "workflow-architect"}
+)
+_SCOPE_TOKEN_ROLES = frozenset({"coordinator"})
+_DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
 
 
 class WorkspaceAgentHandlers:
@@ -33,10 +64,23 @@ class WorkspaceAgentHandlers:
         workspace_root: Path,
         workflow_root: Path | None = None,
         audit_log_path: Path | None = None,
+        kb_dir: Path | None = None,
+        vector_backend: VectorBackend | None = None,
+        embedder: Embedder | None = None,
     ) -> None:
         self.workspace_root = workspace_root.resolve()
         self.workflow_root = (workflow_root or _REPO_ROOT).resolve()
         self.audit_log = (audit_log_path or (self.workflow_root / "logs" / "agent-audit" / "events.jsonl")).resolve()
+        self.kb_dir = (
+            Path(kb_dir).expanduser().resolve()
+            if kb_dir is not None
+            else resolve_kb_dir(workspace_root=self.workspace_root, workflow_root=self.workflow_root)
+        )
+        self._injected_vector_backend = vector_backend
+        self._injected_embedder = embedder
+        self._probed_embedder: Embedder | None = None
+        self._probed_status: dict[str, Any] | None = None
+        self._runtime_probed = False
 
     def _safe_under_workspace(self, rel_path: str) -> Path | None:
         cleaned = rel_path.strip().lstrip("/")
@@ -54,6 +98,134 @@ class WorkspaceAgentHandlers:
         if p is None or not p.is_dir():
             return None
         return p
+
+    def _resolve_project_and_config(
+        self,
+        project_relative: str = "",
+        project_id: str = "",
+    ) -> tuple[Path | None, dict[str, Any], str | None]:
+        rel = str(project_relative or "").strip()
+        pid = str(project_id or "").strip()
+        if rel:
+            repo = self._project_root(rel)
+            if repo is None:
+                raise ValueError(f"invalid project_relative: {project_relative}")
+            cfg = load_project_config(repo, workflow_root=self.workflow_root)
+            eff_pid = pid or str(cfg.get("project_id") or repo.name.lower())
+            return repo, cfg, eff_pid
+
+        if pid:
+            for repo in _discover_workspace_repos(self.workspace_root):
+                if not (repo / "workflow" / "project.yaml").is_file():
+                    continue
+                try:
+                    cfg = load_project_config(repo, workflow_root=self.workflow_root)
+                except Exception:
+                    continue
+                if str(cfg.get("project_id") or "").strip() == pid:
+                    return repo, cfg, pid
+
+        cfg = load_project_config(self.workflow_root, workflow_root=self.workflow_root)
+        return None, cfg, (pid or None)
+
+    def _resolve_caller_scope(
+        self,
+        *,
+        agent_role: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        scope_token: str = "",
+    ) -> tuple[ScopeContext, dict[str, Any]]:
+        _, cfg, eff_pid = self._resolve_project_and_config(project_relative, project_id)
+        scope = resolve_scope(
+            agent_role,
+            cfg,
+            kb_dir=self.kb_dir,
+            project_id=eff_pid,
+            universe=(universe.strip() or None),
+            module_id=(module_id.strip() or None),
+            feature_id=(feature_id.strip() or None),
+            scope_token=(scope_token.strip() or None),
+        )
+        return scope, cfg
+
+    def _resolve_vector_runtime(
+        self,
+        conn: sqlite3.Connection,
+        preferred_backend: str = "sqlite_vec",
+    ) -> tuple[VectorBackend, Embedder | None, dict[str, Any]]:
+        preferred = str(preferred_backend or "sqlite_vec").strip().lower()
+        if self._injected_vector_backend is not None:
+            return (
+                self._injected_vector_backend,
+                self._injected_embedder,
+                {
+                    "preferred_backend": preferred,
+                    "active_backend": self._injected_vector_backend.backend_name,
+                    "embedder_available": self._injected_embedder is not None,
+                    "embedder_class": (
+                        type(self._injected_embedder).__name__ if self._injected_embedder is not None else None
+                    ),
+                    "injected": True,
+                },
+            )
+
+        if self._injected_embedder is not None:
+            sqlite_vec_available = False
+            fallback_used = False
+            warnings: list[str] = []
+            if preferred == "none":
+                backend: VectorBackend = NoopVectorBackend()
+            elif preferred == "sqlite_vec":
+                try:
+                    backend = SqliteVecBackend(conn)
+                    sqlite_vec_available = True
+                except Exception as exc:
+                    fallback_used = True
+                    warnings.append(f"sqlite_vec unavailable ({exc}); falling back to sqlite_blob")
+                    backend = SqliteBlobVectorBackend(conn)
+            else:
+                backend = SqliteBlobVectorBackend(conn)
+            return (
+                backend,
+                self._injected_embedder,
+                {
+                    "preferred_backend": preferred,
+                    "active_backend": backend.backend_name,
+                    "sqlite_vec_available": sqlite_vec_available,
+                    "fastembed_available": False,
+                    "embedder_available": True,
+                    "embedder_class": type(self._injected_embedder).__name__,
+                    "fallback_used": fallback_used,
+                    "warnings": warnings,
+                    "injected": True,
+                },
+            )
+
+        if preferred == "none":
+            return build_vector_runtime(conn, preferred_backend="none")
+
+        if not self._runtime_probed:
+            backend, embedder, status = build_vector_runtime(conn, preferred_backend=preferred)
+            self._probed_embedder = embedder
+            self._probed_status = status
+            self._runtime_probed = True
+            return backend, embedder, status
+
+        probed_status = dict(self._probed_status or {})
+        if preferred == "sqlite_vec" and probed_status.get("sqlite_vec_available"):
+            try:
+                backend = SqliteVecBackend(conn)
+            except Exception:
+                backend = SqliteBlobVectorBackend(conn)
+        else:
+            backend = SqliteBlobVectorBackend(conn)
+        probed_status["preferred_backend"] = preferred
+        probed_status["active_backend"] = backend.backend_name
+        return backend, self._probed_embedder, probed_status
 
     # --- Read-only tools ---
 
@@ -73,6 +245,8 @@ class WorkspaceAgentHandlers:
                 "review_invariants": cfg["review_invariants"],
                 "creative_gates": cfg["creative_gates"],
                 "knowledge_index_enabled": cfg["knowledge_index"]["enabled"],
+                "knowledge_memory": cfg["knowledge_memory"],
+                "asset_profile": cfg["asset_profile"],
                 "module_workflow": cfg["module_workflow"],
                 "preference_memory": cfg["preference_memory"],
             },
@@ -206,10 +380,17 @@ class WorkspaceAgentHandlers:
                     config=cfg,
                 )
             elif action == "advance":
-                res = state_machine.advance_feature(repo, feature_id, handoff_path=handoff_path, config=cfg)
+                res = state_machine.advance_feature(
+                    repo, feature_id, handoff_path=handoff_path, config=cfg, kb_dir=self.kb_dir
+                )
             elif action == "fail":
                 res = state_machine.fail_feature(
-                    repo, feature_id, reason=reason or "unspecified", handoff_path=handoff_path, config=cfg
+                    repo,
+                    feature_id,
+                    reason=reason or "unspecified",
+                    handoff_path=handoff_path,
+                    config=cfg,
+                    kb_dir=self.kb_dir,
                 )
             else:
                 return json.dumps({"ok": False, "error": f"unknown action: {action}"})
@@ -261,6 +442,748 @@ class WorkspaceAgentHandlers:
         p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return json.dumps({"ok": True, "path": str(p)})
 
+    # --- Hybrid Knowledge Memory Read Tools (Scope + Optional Scope-Token Enforced) ---
+
+    def kb_toc(
+        self,
+        agent_role: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                module_id=module_id,
+                feature_id=feature_id,
+                scope_token=scope_token,
+            )
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            ensure_episodic_replayed(self.kb_dir, conn)
+            res = kb_query_mod.kb_toc(conn, scope, project_id=(scope.project_id if (project_relative.strip() or project_id.strip()) else None))
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_query(
+        self,
+        agent_role: str,
+        query: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        doc_type: str = "",
+        kb_level: str = "",
+        authority: str = "",
+        filter_project_id: str = "",
+        tags: list[str] | None = None,
+        allow_cross_project_episodic: bool = False,
+        limit: int = 10,
+        mode: str = "hybrid",
+        space_id: str = "text_default",
+        filters_json: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                module_id=module_id,
+                feature_id=feature_id,
+                scope_token=scope_token,
+            )
+            filters: dict[str, Any] = {}
+            if filters_json.strip():
+                parsed = json.loads(filters_json)
+                if not isinstance(parsed, dict):
+                    return json.dumps({"ok": False, "error": "filters_json must be a JSON object"})
+                filters.update(parsed)
+            if doc_type.strip():
+                filters["doc_type"] = doc_type.strip()
+            if kb_level.strip():
+                filters["kb_level"] = kb_level.strip()
+            if authority.strip():
+                filters["authority"] = authority.strip()
+            if filter_project_id.strip():
+                filters["project_id"] = filter_project_id.strip()
+            if tags:
+                filters["tags"] = list(tags)
+            if allow_cross_project_episodic:
+                filters["allow_cross_project_episodic"] = True
+        except (ValueError, PermissionError, json.JSONDecodeError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn)
+            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            res = kb_query_mod.kb_query(
+                conn,
+                scope,
+                query,
+                filters=filters or None,
+                limit=limit,
+                mode=mode,
+                space_id=space_id,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_fetch(
+        self,
+        agent_role: str,
+        chunk_ids: list[str],
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        token_budget: int | None = None,
+        include_neighbors: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                module_id=module_id,
+                feature_id=feature_id,
+                scope_token=scope_token,
+            )
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            ensure_episodic_replayed(self.kb_dir, conn)
+            res = kb_query_mod.kb_fetch(
+                conn,
+                scope,
+                list(chunk_ids),
+                token_budget=token_budget,
+                include_neighbors=include_neighbors,
+                on_episodic_fetch=lambda ids: record_citations(self.kb_dir, ids),
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_asset_search(
+        self,
+        agent_role: str,
+        query: str = "",
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        medium: str = "",
+        asset_class: str = "",
+        milestone_tier: str = "",
+        asset_status: str = "",
+        license_name: str = "",
+        engine: str = "",
+        permanence_scope: str = "",
+        selected_lane: str = "",
+        filter_project_id: str = "",
+        has_repo_files: bool | None = None,
+        tags: list[str] | None = None,
+        style_tags: list[str] | None = None,
+        limit: int = 10,
+        filters_json: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                scope_token=scope_token,
+            )
+            filters: dict[str, Any] = {}
+            if filters_json.strip():
+                parsed = json.loads(filters_json)
+                if not isinstance(parsed, dict):
+                    return json.dumps({"ok": False, "error": "filters_json must be a JSON object"})
+                filters.update(parsed)
+            for key, val in (
+                ("medium", medium),
+                ("asset_class", asset_class),
+                ("milestone_tier", milestone_tier),
+                ("asset_status", asset_status),
+                ("license", license_name),
+                ("engine", engine),
+                ("permanence_scope", permanence_scope),
+                ("selected_lane", selected_lane),
+                ("project_id", filter_project_id),
+            ):
+                if str(val or "").strip():
+                    filters[key] = str(val).strip()
+            if has_repo_files is not None:
+                filters["has_repo_files"] = has_repo_files
+            if tags:
+                filters["tags"] = list(tags)
+            if style_tags:
+                filters["style_tags"] = list(style_tags)
+        except (ValueError, PermissionError, json.JSONDecodeError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn)
+            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            res = kb_query_mod.kb_asset_search(
+                conn,
+                scope,
+                query,
+                filters=filters or None,
+                limit=limit,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_match_bundle(
+        self,
+        agent_role: str,
+        bundle_summary: str,
+        license_name: str = "",
+        engine: str = "",
+        project_relative: str = "",
+        project_id: str = "",
+        target_tiers: list[str] | None = None,
+        limit: int = 15,
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                scope_token=scope_token,
+            )
+            filter_pid = scope.project_id if (project_relative.strip() or project_id.strip()) else None
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn)
+            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            res = kb_query_mod.kb_match_bundle(
+                conn,
+                scope,
+                bundle_summary,
+                license_name=(license_name.strip() or None),
+                engine=(engine.strip() or None),
+                project_id=filter_pid,
+                target_tiers=list(target_tiers) if target_tiers else None,
+                limit=limit,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_check_reuse(
+        self,
+        agent_role: str,
+        asset_id: str,
+        direction: str = "auto",
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        limit: int = 10,
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                scope_token=scope_token,
+            )
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn)
+            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            res = kb_query_mod.kb_check_reuse(
+                conn,
+                scope,
+                asset_id,
+                direction=direction,
+                limit=limit,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_promote_queue(
+        self,
+        agent_role: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        limit: int = 20,
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                universe=universe,
+                module_id=module_id,
+                feature_id=feature_id,
+                scope_token=scope_token,
+            )
+            filter_pid = scope.project_id if (project_relative.strip() or project_id.strip()) else None
+            res = promote_queue(
+                self.kb_dir,
+                scope,
+                project_id=filter_pid,
+                feature_id=(feature_id.strip() or None),
+                limit=limit,
+            )
+            return json.dumps(res, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def kb_status(
+        self,
+        agent_role: str = "coordinator",
+        project_relative: str = "",
+        project_id: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            scope, _ = self._resolve_caller_scope(
+                agent_role=agent_role,
+                project_relative=project_relative,
+                project_id=project_id,
+                scope_token=scope_token,
+            )
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        paths = kb_paths(self.kb_dir)
+        db_path = paths["db_path"]
+        if not db_path.is_file():
+            return json.dumps(
+                {
+                    "kb_dir": str(paths["kb_dir"]),
+                    "db_path": str(db_path),
+                    "db_exists": False,
+                    "episodic_log_exists": paths["episodic_path"].is_file(),
+                    "scope_key_exists": paths["scope_key_path"].is_file(),
+                    "total_chunks": 0,
+                    "indexed_files": 0,
+                    "projects": {},
+                    "doc_types": {},
+                    "episodic_counts": {},
+                    "embedding_spaces": [],
+                    "vector_count": 0,
+                    "scope": {
+                        "role": scope.role,
+                        "project_id": scope.project_id,
+                        "cross_project_read": scope.cross_project_read,
+                        "token_bound": scope.token_bound,
+                    },
+                },
+                indent=2,
+            )
+
+        conn = open_kb_connection(db_path)
+        try:
+            backend, embedder, rt_status = self._resolve_vector_runtime(conn)
+            ensure_episodic_replayed(self.kb_dir, conn, vector_backend=backend, embedder=embedder)
+            scope_sql, scope_params = compile_scope_sql(
+                scope,
+                allow_cross_project_episodic=(scope.cross_project_read == "portfolio"),
+                table_alias="c",
+            )
+            meta_rows = conn.execute("SELECT key, value FROM kb_meta").fetchall()
+            meta = {str(r["key"]): str(r["value"]) for r in meta_rows}
+            total_chunks = int(
+                conn.execute(f"SELECT COUNT(*) FROM chunks c WHERE {scope_sql}", scope_params).fetchone()[0]
+            )
+            if scope.cross_project_read == "portfolio":
+                indexed_files = int(conn.execute("SELECT COUNT(*) FROM indexed_files").fetchone()[0])
+            else:
+                indexed_files = int(
+                    conn.execute(
+                        "SELECT COUNT(DISTINCT COALESCE(c.rel_path, '')) FROM chunks c WHERE "
+                        f"({scope_sql}) AND c.rel_path IS NOT NULL",
+                        scope_params,
+                    ).fetchone()[0]
+                )
+
+            proj_rows = conn.execute(
+                f"SELECT c.project_id, COUNT(*) AS cnt FROM chunks c WHERE {scope_sql} "
+                "GROUP BY c.project_id ORDER BY c.project_id ASC",
+                scope_params,
+            ).fetchall()
+            dt_rows = conn.execute(
+                f"SELECT c.doc_type, COUNT(*) AS cnt FROM chunks c WHERE {scope_sql} "
+                "GROUP BY c.doc_type ORDER BY c.doc_type ASC",
+                scope_params,
+            ).fetchall()
+            if scope.cross_project_read == "portfolio":
+                ep_rows = conn.execute(
+                    "SELECT status, COUNT(*) AS cnt FROM episodic_notes GROUP BY status ORDER BY status ASC"
+                ).fetchall()
+            elif scope.project_id:
+                ep_rows = conn.execute(
+                    "SELECT status, COUNT(*) AS cnt FROM episodic_notes WHERE project_id = ? "
+                    "GROUP BY status ORDER BY status ASC",
+                    (scope.project_id,),
+                ).fetchall()
+            else:
+                ep_rows = []
+            sp_rows = conn.execute(
+                "SELECT space_id, modality, model_id, dims, backend, updated_at "
+                "FROM embedding_spaces ORDER BY space_id ASC"
+            ).fetchall()
+            vector_count = int(
+                conn.execute(
+                    f"SELECT COUNT(*) FROM chunk_vectors cv JOIN chunks c ON c.chunk_id = cv.chunk_id WHERE {scope_sql}",
+                    scope_params,
+                ).fetchone()[0]
+            )
+        finally:
+            conn.close()
+
+        return json.dumps(
+            {
+                "kb_dir": str(paths["kb_dir"]),
+                "db_path": str(db_path),
+                "db_exists": True,
+                "episodic_log_exists": paths["episodic_path"].is_file(),
+                "scope_key_exists": paths["scope_key_path"].is_file(),
+                "schema_version": meta.get("schema_version"),
+                "created_at": meta.get("created_at"),
+                "last_sync_at": meta.get("last_sync_at"),
+                "total_chunks": total_chunks,
+                "indexed_files": indexed_files,
+                "projects": {str(r["project_id"]): int(r["cnt"]) for r in proj_rows},
+                "doc_types": {str(r["doc_type"]): int(r["cnt"]) for r in dt_rows},
+                "episodic_counts": {str(r["status"]): int(r["cnt"]) for r in ep_rows},
+                "embedding_spaces": [dict(r) for r in sp_rows],
+                "vector_count": vector_count,
+                "vector_runtime": rt_status,
+                "scope": {
+                    "role": scope.role,
+                    "project_id": scope.project_id,
+                    "cross_project_read": scope.cross_project_read,
+                    "token_bound": scope.token_bound,
+                },
+            },
+            indent=2,
+        )
+
+    # --- Hybrid Knowledge Memory Write / Role-Gated Tools ---
+
+    def kb_sync(
+        self,
+        agent_role: str,
+        project_relative: str = "",
+        full: bool = False,
+    ) -> str:
+        if agent_role not in _KB_SYNC_ROLES:
+            return json.dumps({"ok": False, "error": f"role not allowed for kb_sync: {agent_role}"})
+
+        if project_relative.strip():
+            repo = self._project_root(project_relative)
+            if repo is None:
+                return json.dumps({"ok": False, "error": f"invalid project_relative: {project_relative}"})
+            cfg = load_project_config(repo, workflow_root=self.workflow_root)
+            km_cfg = cfg.get("knowledge_memory") or {}
+            if not bool(km_cfg.get("enabled", True)):
+                res = index_repo(
+                    repo,
+                    kb_dir=self.kb_dir,
+                    workflow_root=self.workflow_root,
+                    config=cfg,
+                    full=full,
+                )
+                return json.dumps({"ok": True, "result": res}, indent=2)
+            preferred = str(km_cfg.get("vector_backend") or "sqlite_vec")
+            conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+            try:
+                backend, embedder, _ = self._resolve_vector_runtime(conn, preferred_backend=preferred)
+                res = index_repo(
+                    repo,
+                    kb_dir=self.kb_dir,
+                    workflow_root=self.workflow_root,
+                    config=cfg,
+                    full=full,
+                    vector_backend=backend,
+                    embedder=embedder,
+                )
+            finally:
+                conn.close()
+            return json.dumps({"ok": True, "result": res}, indent=2)
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn)
+            res = index_workspace(
+                self.workspace_root,
+                kb_dir=self.kb_dir,
+                workflow_root=self.workflow_root,
+                full=full,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+        finally:
+            conn.close()
+        return json.dumps({"ok": True, "result": res}, indent=2)
+
+    def kb_note_write(
+        self,
+        agent_role: str,
+        kind: str,
+        title: str,
+        body: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        module_id: str = "",
+        feature_id: str = "",
+        run_id: str = "",
+        evidence: str = "",
+        tags: list[str] | None = None,
+        ttl_days: int | None = None,
+        promotion_candidate: bool = False,
+        suggested_target: str = "",
+        scope_token: str = "",
+    ) -> str:
+        try:
+            repo, cfg, eff_pid = self._resolve_project_and_config(project_relative, project_id)
+            if scope_token.strip():
+                scope = resolve_scope(
+                    agent_role,
+                    cfg,
+                    kb_dir=self.kb_dir,
+                    project_id=eff_pid,
+                    universe=(universe.strip() or None),
+                    module_id=(module_id.strip() or None),
+                    feature_id=(feature_id.strip() or None),
+                    scope_token=scope_token.strip(),
+                )
+                eff_pid = scope.project_id
+                if repo is None and eff_pid:
+                    _, cfg, _ = self._resolve_project_and_config("", eff_pid)
+                eff_universe = scope.universe
+                eff_module_id = scope.module_id
+                eff_feature_id = scope.feature_id
+            else:
+                roles = cfg.get("roles") or {}
+                if agent_role not in roles:
+                    return json.dumps({"ok": False, "error": f"Unknown role {agent_role!r} in workflow config"})
+                eff_universe = universe.strip() or (cfg.get("asset_profile") or {}).get("universe_canon_ref")
+                eff_module_id = module_id.strip() or None
+                eff_feature_id = feature_id.strip() or None
+
+            if not eff_pid:
+                return json.dumps({"ok": False, "error": "project_relative or project_id is required"})
+
+            if ttl_days is not None:
+                eff_ttl_days: int | None = ttl_days
+            elif str(kind).strip() in _DEFAULT_60D_KINDS:
+                eff_ttl_days = None
+            else:
+                eff_ttl_days = (cfg.get("knowledge_memory") or {}).get("episodic_ttl_days")
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+        preferred = str((cfg.get("knowledge_memory") or {}).get("vector_backend") or "sqlite_vec")
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, embedder, _ = self._resolve_vector_runtime(conn, preferred_backend=preferred)
+            note = write_note(
+                self.kb_dir,
+                author_role=agent_role,
+                project_id=str(eff_pid),
+                project_name=str(cfg.get("project_name") or eff_pid),
+                project_type=str(cfg.get("project_type") or "game"),
+                universe=eff_universe,
+                kind=kind,
+                title=title,
+                body=body,
+                module_id=eff_module_id,
+                feature_id=eff_feature_id,
+                run_id=(run_id.strip() or None),
+                evidence=evidence,
+                tags=tags,
+                ttl_days=eff_ttl_days,
+                promotion_candidate=promotion_candidate,
+                suggested_target=suggested_target,
+                vector_backend=backend,
+                embedder=embedder,
+            )
+            return json.dumps({"ok": True, "result": note}, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_note_retract(self, agent_role: str, note_id: str, reason: str) -> str:
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, _, _ = self._resolve_vector_runtime(conn)
+            note = retract_note(
+                self.kb_dir,
+                agent_role=agent_role,
+                note_id=note_id,
+                reason=reason,
+                vector_backend=backend,
+            )
+            return json.dumps({"ok": True, "result": note}, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_promote_draft(
+        self,
+        agent_role: str,
+        project_relative: str,
+        note_ids: list[str],
+        target_relative: str,
+        apply: bool = False,
+        write_mode: str = "append",
+    ) -> str:
+        repo = self._project_root(project_relative)
+        if repo is None:
+            return json.dumps({"ok": False, "error": f"invalid project_relative: {project_relative}"})
+        cfg = load_project_config(repo, workflow_root=self.workflow_root)
+        try:
+            res = promote_draft(
+                self.kb_dir,
+                agent_role=agent_role,
+                repo_root=repo,
+                note_ids=list(note_ids),
+                target_relative=target_relative,
+                config=cfg,
+                apply=apply,
+                write_mode=write_mode,
+            )
+            return json.dumps({"ok": True, "result": res}, indent=2)
+        except (ValueError, PermissionError, FileNotFoundError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def kb_promote_mark(
+        self,
+        agent_role: str,
+        project_relative: str,
+        note_ids: list[str],
+        promoted_to_relative: str,
+    ) -> str:
+        if agent_role not in _KB_PROMOTE_MARK_ROLES:
+            return json.dumps({"ok": False, "error": f"role not allowed for kb_promote_mark: {agent_role}"})
+        repo = self._project_root(project_relative)
+        if repo is None:
+            return json.dumps({"ok": False, "error": f"invalid project_relative: {project_relative}"})
+
+        conn = open_kb_connection(kb_paths(self.kb_dir)["db_path"])
+        try:
+            backend, _, _ = self._resolve_vector_runtime(conn)
+            res = promote_mark(
+                self.kb_dir,
+                agent_role=agent_role,
+                repo_root=repo,
+                note_ids=list(note_ids),
+                promoted_to_relative=promoted_to_relative,
+                vector_backend=backend,
+            )
+            return json.dumps({"ok": True, "result": res}, indent=2)
+        except (ValueError, PermissionError, FileNotFoundError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        finally:
+            conn.close()
+
+    def kb_mint_scope_token(
+        self,
+        agent_role: str,
+        target_role: str,
+        project_relative: str = "",
+        project_id: str = "",
+        universe: str = "",
+        cross_project_read: str | None = None,
+        module_id: str = "",
+        feature_id: str = "",
+        allowed_doc_types: list[str] | None = None,
+        allowed_kb_levels: list[str] | None = None,
+        max_fetch_tokens: int | None = None,
+        ttl_minutes: int = 120,
+    ) -> str:
+        if agent_role not in _SCOPE_TOKEN_ROLES:
+            return json.dumps({"ok": False, "error": f"role not allowed for kb_mint_scope_token: {agent_role}"})
+        try:
+            _, cfg, eff_pid = self._resolve_project_and_config(project_relative, project_id)
+            if not eff_pid:
+                return json.dumps({"ok": False, "error": "project_relative or project_id is required"})
+            res = mint_scope_token(
+                self.kb_dir,
+                minter_role=agent_role,
+                target_role=target_role,
+                project_id=eff_pid,
+                config=cfg,
+                universe=(universe.strip() or None),
+                cross_project_read=cross_project_read,
+                module_id=(module_id.strip() or None),
+                feature_id=(feature_id.strip() or None),
+                allowed_doc_types=allowed_doc_types,
+                allowed_kb_levels=allowed_kb_levels,
+                max_fetch_tokens=max_fetch_tokens,
+                ttl_minutes=ttl_minutes,
+            )
+            return json.dumps({"ok": True, "result": res}, indent=2)
+        except (ValueError, PermissionError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
 
 def create_mcp_server() -> Any:
     try:
@@ -285,6 +1208,24 @@ def create_mcp_server() -> Any:
     server.tool()(handlers.kb_rebuild_index)
     server.tool()(handlers.audit_append)
     server.tool()(handlers.profiler_update)
+
+    # Hybrid Knowledge Memory Read Tools (8)
+    server.tool()(handlers.kb_toc)
+    server.tool()(handlers.kb_query)
+    server.tool()(handlers.kb_fetch)
+    server.tool()(handlers.kb_asset_search)
+    server.tool()(handlers.kb_match_bundle)
+    server.tool()(handlers.kb_check_reuse)
+    server.tool()(handlers.kb_promote_queue)
+    server.tool()(handlers.kb_status)
+
+    # Hybrid Knowledge Memory Write / Role-Gated Tools (6)
+    server.tool()(handlers.kb_sync)
+    server.tool()(handlers.kb_note_write)
+    server.tool()(handlers.kb_note_retract)
+    server.tool()(handlers.kb_promote_draft)
+    server.tool()(handlers.kb_promote_mark)
+    server.tool()(handlers.kb_mint_scope_token)
     return server
 
 
