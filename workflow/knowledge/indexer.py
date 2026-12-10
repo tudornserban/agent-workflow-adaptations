@@ -374,28 +374,12 @@ def _sync_file_chunks(
     changed_chunks = [c for c in new_chunks if old_hashes.get(c.chunk_id) != c.content_hash]
 
     space_id = embedder.space_id if embedder is not None else None
-    chunks_deleted, vec_deleted = _delete_canonical_chunks(conn, removed_ids, backend, space_id)
-
-    now_iso = _utc_now_iso()
-    with conn:
-        _upsert_chunks(conn, changed_chunks)
-        conn.execute(
-            """
-            INSERT INTO indexed_files (project_id, rel_path, file_sha256, doc_type, mtime_ns, indexed_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(project_id, rel_path) DO UPDATE SET
-                file_sha256 = excluded.file_sha256,
-                doc_type = excluded.doc_type,
-                mtime_ns = excluded.mtime_ns,
-                indexed_at = excluded.indexed_at
-            """,
-            (project_id, rel_posix, file_sha256, doc_type, mtime_ns, now_iso),
-        )
-
     vec_upserted = 0
+    to_embed: list[ChunkRecord] = []
+    vectors: list[list[float]] = []
     if embedder is not None and backend.backend_name != "none":
         to_embed = list(changed_chunks)
-        if full and len(to_embed) < len(new_chunks):
+        if len(to_embed) < len(new_chunks):
             existing_vec_rows = conn.execute(
                 "SELECT chunk_id, content_hash FROM chunk_vectors WHERE space_id = ?",
                 (embedder.space_id,),
@@ -408,8 +392,35 @@ def _sync_file_chunks(
 
         if to_embed:
             vectors = embedder.embed_texts([c.embed_text for c in to_embed])
-            records = [(c.chunk_id, c.content_hash, vec) for c, vec in zip(to_embed, vectors)]
-            vec_upserted = backend.upsert(embedder.space_id, records)
+            if len(vectors) != len(to_embed):
+                raise ValueError(
+                    f"Embedder returned {len(vectors)} vector(s) for {len(to_embed)} chunk(s)"
+                )
+
+    chunks_deleted, vec_deleted = _delete_canonical_chunks(conn, removed_ids, backend, space_id)
+
+    if changed_chunks:
+        with conn:
+            _upsert_chunks(conn, changed_chunks)
+
+    if to_embed and embedder is not None:
+        records = [(c.chunk_id, c.content_hash, vec) for c, vec in zip(to_embed, vectors)]
+        vec_upserted = backend.upsert(embedder.space_id, records)
+
+    now_iso = _utc_now_iso()
+    with conn:
+        conn.execute(
+            """
+            INSERT INTO indexed_files (project_id, rel_path, file_sha256, doc_type, mtime_ns, indexed_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(project_id, rel_path) DO UPDATE SET
+                file_sha256 = excluded.file_sha256,
+                doc_type = excluded.doc_type,
+                mtime_ns = excluded.mtime_ns,
+                indexed_at = excluded.indexed_at
+            """,
+            (project_id, rel_posix, file_sha256, doc_type, mtime_ns, now_iso),
+        )
 
     return len(changed_chunks), chunks_deleted, vec_upserted, vec_deleted
 
@@ -547,7 +558,12 @@ def _index_single_repo_with_conn(
         warnings.append(
             "knowledge_memory.vector_backend is 'lancedb' (not installed in v1; using fallback backend)"
         )
-    extra_modalities = [m for m in (km_cfg.get("modalities") or []) if m != "text"]
+    raw_modalities = km_cfg.get("modalities")
+    if raw_modalities is not None and not isinstance(raw_modalities, list):
+        raise ValueError(
+            f"knowledge_memory.modalities must be a list, got {type(raw_modalities).__name__}"
+        )
+    extra_modalities = [m for m in (raw_modalities or []) if m != "text"]
     if extra_modalities:
         warnings.append(
             f"knowledge_memory.modalities includes {extra_modalities}; v1 runtime indexes 'text' only"
@@ -797,11 +813,14 @@ def index_repo(
     full: bool = False,
     vector_backend: VectorBackend | None = None,
     embedder: Embedder | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Incrementally index a single repository into the hybrid SQLite knowledge store."""
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo, workflow_root=workflow_root)
     km_cfg = cfg.get("knowledge_memory") or {}
+    if not isinstance(km_cfg, dict):
+        raise ValueError(f"knowledge_memory must be a mapping, got {type(km_cfg).__name__}")
     if not bool(km_cfg.get("enabled", True)):
         return {
             "skipped": True,
@@ -821,36 +840,38 @@ def index_repo(
 
     resolved_kb_dir = _resolve_repo_kb_dir(repo, cfg, kb_dir, workflow_root)
     db_path = kb_paths(resolved_kb_dir)["db_path"]
-    conn = open_kb_connection(db_path)
+    owns_conn = conn is None
+    active_conn = open_kb_connection(db_path) if conn is None else conn
     try:
         if vector_backend is not None:
             backend = vector_backend
         elif embedder is not None and km_cfg.get("vector_backend") == "sqlite_blob":
-            backend = SqliteBlobVectorBackend(conn)
+            backend = SqliteBlobVectorBackend(active_conn)
         else:
             backend = NoopVectorBackend()
 
         ensure_episodic_replayed(
             resolved_kb_dir,
-            conn,
+            active_conn,
             vector_backend=backend,
             embedder=embedder,
         )
 
         report = _index_single_repo_with_conn(
-            conn,
+            active_conn,
             repo,
             cfg,
             full=full,
             vector_backend=backend,
             embedder=embedder,
         )
-        _resolve_chunk_edges(conn)
+        _resolve_chunk_edges(active_conn)
         report["kb_dir"] = str(resolved_kb_dir)
         report["db_path"] = str(db_path)
         return report
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()
 
 
 def _discover_workspace_repos(ws: Path) -> list[Path]:
@@ -886,6 +907,7 @@ def index_workspace(
     full: bool = False,
     vector_backend: VectorBackend | None = None,
     embedder: Embedder | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Incrementally index all portfolio repositories under ``workspace_root``."""
     ws = workspace_root.resolve()
@@ -902,12 +924,13 @@ def index_workspace(
     all_errors: list[dict[str, str]] = []
     all_warnings: list[str] = []
 
-    conn = open_kb_connection(db_path)
+    owns_conn = conn is None
+    active_conn = open_kb_connection(db_path) if conn is None else conn
     try:
         backend: VectorBackend = vector_backend if vector_backend is not None else NoopVectorBackend()
         ensure_episodic_replayed(
             resolved_kb_dir,
-            conn,
+            active_conn,
             vector_backend=backend,
             embedder=embedder,
         )
@@ -915,7 +938,7 @@ def index_workspace(
             try:
                 cfg = load_project_config(repo, workflow_root=wf_root)
                 rep = _index_single_repo_with_conn(
-                    conn,
+                    active_conn,
                     repo,
                     cfg,
                     full=full,
@@ -943,9 +966,10 @@ def index_workspace(
                 all_errors.append({"project_id": str(rep["project_id"]), "error": str(err)})
             all_warnings.extend(str(w) for w in (rep.get("warnings") or []))
 
-        _resolve_chunk_edges(conn)
+        _resolve_chunk_edges(active_conn)
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()
 
     return {
         "workspace_root": str(ws),

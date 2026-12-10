@@ -12,6 +12,7 @@ from typing import Any
 from workflow.knowledge.episodic import (
     _append_episodic_events,
     _delete_active_chunks,
+    _delete_backend_vectors,
     _format_iso_utc,
     _parse_iso_utc,
     _row_to_note_dict,
@@ -490,6 +491,9 @@ def promote_draft(
     effective_rel = norm_rel
     write_abs = target_abs
 
+    if target_abs.exists() and target_abs.is_dir():
+        raise ValueError(f"Target path {norm_rel!r} is an existing directory, expected a file path")
+
     if not target_abs.exists():
         title_line = notes[0]["title"] if len(notes) == 1 else f"Promoted Notes ({len(notes)})"
         full_content = f"# {title_line}\n\n{section}"
@@ -528,6 +532,7 @@ def promote_mark(
     note_ids: list[str],
     promoted_to_relative: str,
     vector_backend: VectorBackend | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Verify target exists on disk, mark episodic notes promoted, purge active chunks, and record edge."""
     clean_role = str(agent_role).strip()
@@ -554,14 +559,15 @@ def promote_mark(
         )
 
     paths = kb_paths(kb_dir)
-    conn = open_kb_connection(paths["db_path"])
+    owns_conn = conn is None
+    active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, conn, vector_backend=vector_backend)
+        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend)
         rows_by_id: dict[str, sqlite3.Row] = {}
         for idx in range(0, len(ordered_ids), _SQLITE_IN_BATCH_SIZE):
             batch = ordered_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
             ph = ",".join("?" for _ in batch)
-            rows = conn.execute(
+            rows = active_conn.execute(
                 f"SELECT * FROM episodic_notes WHERE note_id IN ({ph})",
                 batch,
             ).fetchall()
@@ -591,9 +597,9 @@ def promote_mark(
             ],
         )
 
-        with conn:
-            _delete_active_chunks(conn, ordered_ids, vector_backend=vector_backend)
-            conn.executemany(
+        with active_conn:
+            deleted_ids = _delete_active_chunks(active_conn, ordered_ids)
+            active_conn.executemany(
                 """
                 UPDATE episodic_notes
                 SET status = 'promoted', promoted_to_path = ?, updated_at = ?
@@ -601,7 +607,8 @@ def promote_mark(
                 """,
                 [(norm_rel, now_iso, nid) for nid in ordered_ids],
             )
-            edges_inserted = sync_promoted_edges(conn)
+            edges_inserted = sync_promoted_edges(active_conn)
+        _delete_backend_vectors(deleted_ids, vector_backend)
 
         return {
             "promoted_count": len(ordered_ids),
@@ -611,4 +618,5 @@ def promote_mark(
             "updated_at": now_iso,
         }
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()

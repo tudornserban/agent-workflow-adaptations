@@ -460,6 +460,31 @@ knowledge_memory:
             self.assertTrue(any("lancedb" in w for w in audit["warnings"]), audit["warnings"])
             self.assertTrue(any("image" in w for w in audit["warnings"]), audit["warnings"])
 
+            # Non-list modalities (e.g. int or str) must fail validation cleanly without crashing audit_project
+            for bad_mod_val in ("123", '"text"'):
+                (repo / "workflow" / "project.yaml").write_text(
+                    f"""
+schema_version: 2
+project_id: opt-in
+project_name: "Opt In"
+project_type: game
+knowledge_memory:
+  enabled: true
+  modalities: {bad_mod_val}
+""",
+                    encoding="utf-8",
+                )
+                bad_audit = audit_project(repo, workflow_root=WORKFLOW_ROOT)
+                self.assertFalse(bad_audit["ok"], bad_audit)
+                self.assertTrue(
+                    any("modalities" in e for e in bad_audit["errors"]),
+                    bad_audit["errors"],
+                )
+                self.assertFalse(
+                    any("multimodal embedders" in w for w in bad_audit["warnings"]),
+                    bad_audit["warnings"],
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -588,6 +588,123 @@ class TestKnowledgeChunkersAndIndexer(unittest.TestCase):
             finally:
                 conn2.close()
 
+    def test_embedding_or_vector_upsert_failure_does_not_commit_indexed_files_and_retries_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            repo = root / "GameSeeds" / "RetryVec"
+            _write_project_yaml(repo, project_id="retry-vec", project_name="Retry Vec")
+            _write_text(
+                repo / "docs" / "design" / "physics.md",
+                "# Physics\n\nFixed timestep solver.\n",
+            )
+            kb_dir = root / "isolated-kb"
+            db_path = kb_paths(kb_dir)["db_path"]
+
+            class _FailingEmbedder(MockDeterministicEmbedder):
+                def embed_texts(self, texts: list[str]) -> list[list[float]]:
+                    raise RuntimeError("transient embedding failure")
+
+            conn = open_kb_connection(db_path)
+            try:
+                backend = SqliteBlobVectorBackend(conn)
+                # 1. Embedder failure must leave indexed_files and chunks uncommitted
+                with self.assertRaises(RuntimeError):
+                    index_repo(
+                        repo,
+                        kb_dir=kb_dir,
+                        workflow_root=WORKFLOW_ROOT,
+                        vector_backend=backend,
+                        embedder=_FailingEmbedder(),
+                        conn=conn,
+                    )
+                self.assertIsNone(
+                    conn.execute(
+                        "SELECT 1 FROM indexed_files WHERE project_id = 'retry-vec' AND rel_path = 'docs/design/physics.md'"
+                    ).fetchone()
+                )
+                self.assertEqual(
+                    int(conn.execute("SELECT COUNT(*) FROM chunks WHERE project_id = 'retry-vec'").fetchone()[0]),
+                    0,
+                )
+
+                # 2. Incremental full=False retry with working embedder succeeds
+                working_embedder = MockDeterministicEmbedder()
+                r_ok = index_repo(
+                    repo,
+                    kb_dir=kb_dir,
+                    workflow_root=WORKFLOW_ROOT,
+                    vector_backend=backend,
+                    embedder=working_embedder,
+                    full=False,
+                    conn=conn,
+                )
+                self.assertEqual(r_ok["files_indexed"], 2)
+                self.assertGreaterEqual(r_ok["vectors_upserted"], 2)
+                self.assertIsNotNone(
+                    conn.execute(
+                        "SELECT 1 FROM indexed_files WHERE project_id = 'retry-vec' AND rel_path = 'docs/design/physics.md'"
+                    ).fetchone()
+                )
+
+                # 3. backend.upsert failure on a new file must also leave indexed_files uncommitted so full=False retries vectors
+                _write_text(
+                    repo / "docs" / "design" / "audio.md",
+                    "# Audio\n\nStreaming voice pool.\n",
+                )
+
+                class _FailingUpsertBackend(SqliteBlobVectorBackend):
+                    def upsert(self, space_id: str, records: list[tuple[str, str, list[float]]]) -> int:
+                        raise RuntimeError("transient vector upsert failure")
+
+                with self.assertRaises(RuntimeError):
+                    index_repo(
+                        repo,
+                        kb_dir=kb_dir,
+                        workflow_root=WORKFLOW_ROOT,
+                        vector_backend=_FailingUpsertBackend(conn),
+                        embedder=working_embedder,
+                        full=False,
+                        conn=conn,
+                    )
+                self.assertIsNone(
+                    conn.execute(
+                        "SELECT 1 FROM indexed_files WHERE project_id = 'retry-vec' AND rel_path = 'docs/design/audio.md'"
+                    ).fetchone()
+                )
+
+                r_retry = index_repo(
+                    repo,
+                    kb_dir=kb_dir,
+                    workflow_root=WORKFLOW_ROOT,
+                    vector_backend=backend,
+                    embedder=working_embedder,
+                    full=False,
+                    conn=conn,
+                )
+                self.assertEqual(r_retry["files_indexed"], 1)
+                self.assertGreaterEqual(r_retry["vectors_upserted"], 1)
+                self.assertIsNotNone(
+                    conn.execute(
+                        "SELECT 1 FROM chunk_vectors WHERE chunk_id = 'retry-vec:md:docs/design/audio.md#audio'"
+                    ).fetchone()
+                )
+            finally:
+                conn.close()
+
+    def test_non_list_modalities_raises_value_error(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            repo = root / "GameSeeds" / "BadModalities"
+            _write_project_yaml(
+                repo,
+                project_id="bad-mods",
+                project_name="Bad Mods",
+                extra_lines=["knowledge_memory:", '  modalities: "text"'],
+            )
+            kb_dir = root / "isolated-kb"
+            with self.assertRaises(ValueError):
+                index_repo(repo, kb_dir=kb_dir, workflow_root=WORKFLOW_ROOT)
+
 
 if __name__ == "__main__":
     unittest.main()

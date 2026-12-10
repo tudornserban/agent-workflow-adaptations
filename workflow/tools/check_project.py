@@ -653,16 +653,24 @@ def audit_project(repo_root: Path, workflow_root: Path | None = None) -> dict[st
             warnings.append(f"asset_profile.manifest_path not found yet: {norm_manifest_rel}")
 
     km_cfg = cfg.get("knowledge_memory") or {}
-    km_enabled = bool(km_cfg.get("enabled", True))
-    if km_cfg.get("vector_backend") == "lancedb":
-        warnings.append(
-            "knowledge_memory.vector_backend is 'lancedb' (optional plugin not installed in v1; runtime will fall back to SQLite)"
-        )
-    extra_modalities = [m for m in (km_cfg.get("modalities") or []) if m != "text"]
-    if extra_modalities:
-        warnings.append(
-            f"knowledge_memory.modalities includes {extra_modalities} (multimodal embedders are optional future plugins; runtime will index 'text' only)"
-        )
+    km_enabled = bool(km_cfg.get("enabled", True)) if isinstance(km_cfg, dict) else False
+    if isinstance(km_cfg, dict):
+        if km_cfg.get("vector_backend") == "lancedb":
+            warnings.append(
+                "knowledge_memory.vector_backend is 'lancedb' (optional plugin not installed in v1; runtime will fall back to SQLite)"
+            )
+        raw_modalities = km_cfg.get("modalities")
+        if isinstance(raw_modalities, list):
+            extra_modalities = [m for m in raw_modalities if m != "text"]
+            if extra_modalities:
+                warnings.append(
+                    f"knowledge_memory.modalities includes {extra_modalities} (multimodal embedders are optional future plugins; runtime will index 'text' only)"
+                )
+        elif raw_modalities is not None:
+            if not any("knowledge_memory.modalities" in e for e in errors):
+                errors.append(
+                    f"knowledge_memory.modalities must be a non-empty list of {sorted(VALID_MODALITIES)}"
+                )
 
     return {
         "ok": len(errors) == 0,

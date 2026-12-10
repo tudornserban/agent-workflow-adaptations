@@ -164,20 +164,29 @@ def _read_episodic_events(episodic_path: Path) -> list[dict[str, Any]]:
 def _delete_active_chunks(
     conn: sqlite3.Connection,
     chunk_ids: list[str],
-    vector_backend: VectorBackend | None = None,
-) -> None:
+) -> list[str]:
+    """Delete active chunks and FTS rows inside ``conn`` (cascading ``chunk_vectors``)."""
     if not chunk_ids:
-        return
+        return []
     unique_ids = list(dict.fromkeys(chunk_ids))
-    if vector_backend is not None and vector_backend.backend_name != "none":
-        for sp in vector_backend.list_spaces():
-            vector_backend.delete(str(sp["space_id"]), unique_ids)
-
     for idx in range(0, len(unique_ids), _SQLITE_IN_BATCH_SIZE):
         batch = unique_ids[idx : idx + _SQLITE_IN_BATCH_SIZE]
         ph = ",".join("?" for _ in batch)
         conn.execute(f"DELETE FROM chunks_fts WHERE chunk_id IN ({ph})", batch)
         conn.execute(f"DELETE FROM chunks WHERE chunk_id IN ({ph})", batch)
+    return unique_ids
+
+
+def _delete_backend_vectors(
+    chunk_ids: list[str],
+    vector_backend: VectorBackend | None,
+) -> None:
+    """Purge deleted chunk IDs from vector backends strictly after SQLite commit."""
+    if not chunk_ids or vector_backend is None or vector_backend.backend_name == "none":
+        return
+    unique_ids = list(dict.fromkeys(chunk_ids))
+    for sp in vector_backend.list_spaces():
+        vector_backend.delete(str(sp["space_id"]), unique_ids)
 
 
 def _insert_episodic_chunk(conn: sqlite3.Connection, note: dict[str, Any]) -> tuple[str, str, str]:
@@ -461,6 +470,7 @@ def write_note(
     suggested_target: str = "",
     vector_backend: VectorBackend | None = None,
     embedder: Embedder | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Append an episodic note to ``episodic.jsonl`` and index it immediately into SQLite."""
     clean_role = str(author_role).strip()
@@ -534,9 +544,10 @@ def write_note(
     }
 
     paths = kb_paths(kb_dir)
-    conn = open_kb_connection(paths["db_path"])
+    owns_conn = conn is None
+    active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, conn, vector_backend=vector_backend, embedder=embedder, now_utc=now_dt)
+        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend, embedder=embedder, now_utc=now_dt)
         event = {
             "event": "create",
             "at": created_at,
@@ -561,12 +572,13 @@ def write_note(
         }
         _append_episodic_events(kb_dir, [event])
 
-        with conn:
-            _insert_episodic_note_row(conn, note)
-            vec_item = _insert_episodic_chunk(conn, note)
-        _upsert_episodic_vectors(conn, [vec_item], vector_backend=vector_backend, embedder=embedder)
+        with active_conn:
+            _insert_episodic_note_row(active_conn, note)
+            vec_item = _insert_episodic_chunk(active_conn, note)
+        _upsert_episodic_vectors(active_conn, [vec_item], vector_backend=vector_backend, embedder=embedder)
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()
 
     return note
 
@@ -623,6 +635,7 @@ def retract_note(
     note_id: str,
     reason: str,
     vector_backend: VectorBackend | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Retract an episodic note (original author or steward role only) and remove it from active search."""
     clean_role = str(agent_role).strip()
@@ -636,10 +649,11 @@ def retract_note(
         raise ValueError("reason must be a non-empty string")
 
     paths = kb_paths(kb_dir)
-    conn = open_kb_connection(paths["db_path"])
+    owns_conn = conn is None
+    active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, conn, vector_backend=vector_backend)
-        row = conn.execute(
+        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend)
+        row = active_conn.execute(
             "SELECT * FROM episodic_notes WHERE note_id = ?",
             (clean_note_id,),
         ).fetchone()
@@ -673,9 +687,9 @@ def retract_note(
             ],
         )
 
-        with conn:
-            _delete_active_chunks(conn, [clean_note_id], vector_backend=vector_backend)
-            conn.execute(
+        with active_conn:
+            deleted_ids = _delete_active_chunks(active_conn, [clean_note_id])
+            active_conn.execute(
                 """
                 UPDATE episodic_notes
                 SET status = 'retracted', retract_reason = ?, updated_at = ?
@@ -683,15 +697,17 @@ def retract_note(
                 """,
                 (clean_reason, now_iso, clean_note_id),
             )
+        _delete_backend_vectors(deleted_ids, vector_backend)
 
-        updated = conn.execute(
+        updated = active_conn.execute(
             "SELECT * FROM episodic_notes WHERE note_id = ?",
             (clean_note_id,),
         ).fetchone()
         assert updated is not None
         return _row_to_note_dict(updated)
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()
 
 
 def gc_expired(
@@ -699,16 +715,18 @@ def gc_expired(
     *,
     now_utc: datetime | None = None,
     vector_backend: VectorBackend | None = None,
+    conn: sqlite3.Connection | None = None,
 ) -> dict[str, Any]:
     """Mark active episodic notes past ``expires_at`` as ``expired`` and purge active search tables."""
     now_dt = _utc_now(now_utc)
     now_iso = _format_iso_utc(now_dt)
 
     paths = kb_paths(kb_dir)
-    conn = open_kb_connection(paths["db_path"])
+    owns_conn = conn is None
+    active_conn = open_kb_connection(paths["db_path"]) if conn is None else conn
     try:
-        ensure_episodic_replayed(kb_dir, conn, vector_backend=vector_backend, now_utc=now_dt)
-        active_rows = conn.execute(
+        ensure_episodic_replayed(kb_dir, active_conn, vector_backend=vector_backend, now_utc=now_dt)
+        active_rows = active_conn.execute(
             "SELECT note_id, expires_at FROM episodic_notes WHERE status = 'active' ORDER BY created_at ASC, note_id ASC"
         ).fetchall()
         expired_ids = [
@@ -718,12 +736,13 @@ def gc_expired(
         ]
 
         if expired_ids:
-            with conn:
-                _delete_active_chunks(conn, expired_ids, vector_backend=vector_backend)
-                conn.executemany(
+            with active_conn:
+                deleted_ids = _delete_active_chunks(active_conn, expired_ids)
+                active_conn.executemany(
                     "UPDATE episodic_notes SET status = 'expired', updated_at = ? WHERE note_id = ?",
                     [(now_iso, nid) for nid in expired_ids],
                 )
+            _delete_backend_vectors(deleted_ids, vector_backend)
 
         return {
             "expired_count": len(expired_ids),
@@ -731,7 +750,8 @@ def gc_expired(
             "checked_at": now_iso,
         }
     finally:
-        conn.close()
+        if owns_conn:
+            active_conn.close()
 
 
 def replay_episodic_log(
@@ -830,7 +850,7 @@ def replay_episodic_log(
     expired_count = 0
 
     with conn:
-        _delete_active_chunks(conn, existing_ep_ids, vector_backend=vector_backend)
+        deleted_ids = _delete_active_chunks(conn, existing_ep_ids)
         conn.execute("DELETE FROM episodic_notes")
         for note in notes_by_id.values():
             _insert_episodic_note_row(conn, note)
@@ -846,6 +866,7 @@ def replay_episodic_log(
                 expired_count += 1
         sync_promoted_edges(conn)
 
+    _delete_backend_vectors(deleted_ids, vector_backend)
     vec_upserted = _upsert_episodic_vectors(
         conn,
         vec_items,

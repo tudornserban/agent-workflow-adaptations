@@ -825,6 +825,193 @@ class TestMcpHandlers(unittest.TestCase):
             finally:
                 conn.close()
 
+    def test_mcp_write_handlers_use_single_sqlite_connection(self) -> None:
+        from mcp.workspace_agent_mcp import server as mcp_server
+
+        ws, h = self._make_hybrid_portfolio_workspace()
+        real_open = mcp_server.open_kb_connection
+        open_calls: list[str] = []
+
+        def _counting_open(db_path):
+            open_calls.append(str(db_path))
+            return real_open(db_path)
+
+        with mock.patch("mcp.workspace_agent_mcp.server.open_kb_connection", side_effect=_counting_open), \
+             mock.patch("workflow.knowledge.indexer.open_kb_connection", side_effect=_counting_open), \
+             mock.patch("workflow.knowledge.episodic.open_kb_connection", side_effect=_counting_open), \
+             mock.patch("workflow.knowledge.promotion.open_kb_connection", side_effect=_counting_open):
+            # 1. kb_sync (single repo)
+            open_calls.clear()
+            sync_repo_res = json.loads(h.kb_sync("coordinator", "GameSeeds/AlphaGame"))
+            self.assertTrue(sync_repo_res["ok"])
+            self.assertEqual(len(open_calls), 1)
+
+            # 2. kb_sync (workspace)
+            open_calls.clear()
+            sync_ws_res = json.loads(h.kb_sync("coordinator"))
+            self.assertTrue(sync_ws_res["ok"])
+            self.assertEqual(len(open_calls), 1)
+
+            # 3. kb_note_write
+            open_calls.clear()
+            w1 = json.loads(
+                h.kb_note_write(
+                    "implementer",
+                    "gotcha",
+                    "Single conn note 1",
+                    "Body 1.",
+                    project_relative="GameSeeds/AlphaGame",
+                )
+            )
+            self.assertTrue(w1["ok"])
+            self.assertEqual(len(open_calls), 1)
+
+            w2 = json.loads(
+                h.kb_note_write(
+                    "implementer",
+                    "gotcha",
+                    "Single conn note 2",
+                    "Body 2.",
+                    project_relative="GameSeeds/AlphaGame",
+                )
+            )
+            self.assertTrue(w2["ok"])
+
+            # 4. kb_note_retract
+            open_calls.clear()
+            ret = json.loads(h.kb_note_retract("implementer", w1["result"]["note_id"], "resolved"))
+            self.assertTrue(ret["ok"])
+            self.assertEqual(len(open_calls), 1)
+
+            # 5. kb_promote_mark
+            target = ws / "GameSeeds" / "AlphaGame" / "specs" / "feat-mcp-1" / "promoted.md"
+            target.write_text("# Promoted\n", encoding="utf-8")
+            open_calls.clear()
+            pm = json.loads(
+                h.kb_promote_mark(
+                    "coordinator",
+                    "GameSeeds/AlphaGame",
+                    [w2["result"]["note_id"]],
+                    "specs/feat-mcp-1/promoted.md",
+                )
+            )
+            self.assertTrue(pm["ok"])
+            self.assertEqual(len(open_calls), 1)
+
+    def test_kb_status_episodic_counts_respect_include_episodic_module_feature_and_project_scope(
+        self,
+    ) -> None:
+        _, h = self._make_hybrid_portfolio_workspace()
+        self.assertTrue(json.loads(h.kb_sync("coordinator"))["ok"])
+
+        # Seed notes across projects, modules, features, and statuses
+        n_alpha_combat_f1 = json.loads(
+            h.kb_note_write(
+                "implementer",
+                "gotcha",
+                "Alpha combat f1",
+                "Body a1",
+                project_relative="GameSeeds/AlphaGame",
+                module_id="combat",
+                feature_id="feat-1",
+            )
+        )["result"]["note_id"]
+        n_alpha_audio_f2 = json.loads(
+            h.kb_note_write(
+                "implementer",
+                "gotcha",
+                "Alpha audio f2",
+                "Body a2",
+                project_relative="GameSeeds/AlphaGame",
+                module_id="audio",
+                feature_id="feat-2",
+            )
+        )["result"]["note_id"]
+        json.loads(
+            h.kb_note_write(
+                "implementer",
+                "gotcha",
+                "Alpha project-wide",
+                "Body a3",
+                project_relative="GameSeeds/AlphaGame",
+            )
+        )
+        json.loads(
+            h.kb_note_write(
+                "implementer",
+                "gotcha",
+                "Beta combat",
+                "Body b1",
+                project_relative="GameSeeds/BetaGame",
+                module_id="combat",
+                feature_id="feat-1",
+            )
+        )
+        self.assertTrue(
+            json.loads(h.kb_note_retract("implementer", n_alpha_audio_f2, "cleanup"))["ok"]
+        )
+
+        # 1. Portfolio coordinator without project filter sees all 4 notes (3 active + 1 retracted)
+        st_portfolio = json.loads(h.kb_status("coordinator"))
+        self.assertEqual(st_portfolio["episodic_counts"], {"active": 3, "retracted": 1})
+
+        # 2. Portfolio coordinator with explicit project_id or project_relative filters to AlphaGame only (2 active + 1 retracted)
+        st_alpha_pid = json.loads(h.kb_status("coordinator", project_id="alphagame"))
+        self.assertEqual(st_alpha_pid["episodic_counts"], {"active": 2, "retracted": 1})
+        st_alpha_rel = json.loads(h.kb_status("coordinator", project_relative="GameSeeds/AlphaGame"))
+        self.assertEqual(st_alpha_rel["episodic_counts"], {"active": 2, "retracted": 1})
+
+        # 3. Universe role (planner): project_id scopes episodic to that project; without project_id returns {}
+        st_planner_alpha = json.loads(h.kb_status("planner", project_id="alphagame"))
+        self.assertEqual(st_planner_alpha["episodic_counts"], {"active": 2, "retracted": 1})
+        st_planner_none = json.loads(h.kb_status("planner"))
+        self.assertEqual(st_planner_none["episodic_counts"], {})
+
+        # 4. scope_token with include_episodic=False (via allowed_kb_levels excluding 'episodic' or include_episodic=False)
+        # First mint a token for implementer with module_id='combat' and feature_id='feat-1'
+        tok_mod_feat = json.loads(
+            h.kb_mint_scope_token(
+                "coordinator",
+                "implementer",
+                project_id="alphagame",
+                module_id="combat",
+                feature_id="feat-1",
+            )
+        )["result"]["token"]
+        st_mod_feat = json.loads(h.kb_status("implementer", scope_token=tok_mod_feat))
+        # Alpha combat f1 + Alpha project-wide (NULL module/feature) = 2 active; Alpha audio f2 retracted is excluded!
+        self.assertEqual(st_mod_feat["episodic_counts"], {"active": 2})
+
+        # 5. Token bound with allowed_kb_levels=['L1'] excludes episodic
+        tok_no_ep_lvl = json.loads(
+            h.kb_mint_scope_token(
+                "coordinator",
+                "implementer",
+                project_id="alphagame",
+                allowed_kb_levels=["L1"],
+            )
+        )["result"]["token"]
+        st_no_ep_lvl = json.loads(h.kb_status("implementer", scope_token=tok_no_ep_lvl))
+        self.assertEqual(st_no_ep_lvl["episodic_counts"], {})
+
+        # 6. Role/token with include_episodic=False returns {}
+        from workflow.knowledge.policy import mint_scope_token
+        from workflow.config_loader import load_project_config
+
+        alpha_repo = h.workspace_root / "GameSeeds" / "AlphaGame"
+        cfg = load_project_config(alpha_repo, workflow_root=WORKFLOW_ROOT)
+        cfg["roles"]["implementer"]["knowledge_read"]["include_episodic"] = False
+        tok_ep_false = mint_scope_token(
+            h.kb_dir,
+            minter_role="coordinator",
+            target_role="implementer",
+            project_id="alphagame",
+            config=cfg,
+        )["token"]
+        st_ep_false = json.loads(h.kb_status("implementer", scope_token=tok_ep_false))
+        self.assertEqual(st_ep_false["episodic_counts"], {})
+        self.assertTrue(n_alpha_combat_f1)
+
 
 if __name__ == "__main__":
     unittest.main()

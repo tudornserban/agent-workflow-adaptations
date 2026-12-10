@@ -836,12 +836,16 @@ class WorkspaceAgentHandlers:
         project_relative: str = "",
         project_id: str = "",
         scope_token: str = "",
+        module_id: str = "",
+        feature_id: str = "",
     ) -> str:
         try:
             scope, _ = self._resolve_caller_scope(
                 agent_role=agent_role,
                 project_relative=project_relative,
                 project_id=project_id,
+                module_id=module_id,
+                feature_id=feature_id,
                 scope_token=scope_token,
             )
         except (ValueError, PermissionError) as exc:
@@ -909,18 +913,36 @@ class WorkspaceAgentHandlers:
                 "GROUP BY c.doc_type ORDER BY c.doc_type ASC",
                 scope_params,
             ).fetchall()
-            if scope.cross_project_read == "portfolio":
-                ep_rows = conn.execute(
-                    "SELECT status, COUNT(*) AS cnt FROM episodic_notes GROUP BY status ORDER BY status ASC"
-                ).fetchall()
-            elif scope.project_id:
-                ep_rows = conn.execute(
-                    "SELECT status, COUNT(*) AS cnt FROM episodic_notes WHERE project_id = ? "
-                    "GROUP BY status ORDER BY status ASC",
-                    (scope.project_id,),
-                ).fetchall()
-            else:
+            ep_allowed = (
+                scope.include_episodic
+                and ("*" in scope.allowed_doc_types or "episodic_note" in scope.allowed_doc_types)
+                and ("*" in scope.allowed_kb_levels or "episodic" in scope.allowed_kb_levels)
+            )
+            explicit_project_id = (
+                scope.project_id if (project_relative.strip() or project_id.strip()) else None
+            )
+            if not ep_allowed or (scope.cross_project_read != "portfolio" and not scope.project_id):
                 ep_rows = []
+            else:
+                ep_where: list[str] = []
+                ep_params: dict[str, Any] = {}
+                if scope.cross_project_read != "portfolio":
+                    ep_where.append("project_id = :ep_project_id")
+                    ep_params["ep_project_id"] = scope.project_id
+                elif explicit_project_id:
+                    ep_where.append("project_id = :ep_project_id")
+                    ep_params["ep_project_id"] = explicit_project_id
+                if scope.module_id:
+                    ep_where.append("(module_id = :ep_module_id OR module_id IS NULL)")
+                    ep_params["ep_module_id"] = scope.module_id
+                if scope.feature_id:
+                    ep_where.append("(feature_id = :ep_feature_id OR feature_id IS NULL)")
+                    ep_params["ep_feature_id"] = scope.feature_id
+                ep_sql = "SELECT status, COUNT(*) AS cnt FROM episodic_notes"
+                if ep_where:
+                    ep_sql += " WHERE " + " AND ".join(ep_where)
+                ep_sql += " GROUP BY status ORDER BY status ASC"
+                ep_rows = conn.execute(ep_sql, ep_params).fetchall()
             sp_rows = conn.execute(
                 "SELECT space_id, modality, model_id, dims, backend, updated_at "
                 "FROM embedding_spaces ORDER BY space_id ASC"
@@ -1000,7 +1022,10 @@ class WorkspaceAgentHandlers:
                     full=full,
                     vector_backend=backend,
                     embedder=embedder,
+                    conn=conn,
                 )
+            except ValueError as exc:
+                return json.dumps({"ok": False, "error": str(exc)})
             finally:
                 conn.close()
             return json.dumps({"ok": True, "result": res}, indent=2)
@@ -1015,7 +1040,10 @@ class WorkspaceAgentHandlers:
                 full=full,
                 vector_backend=backend,
                 embedder=embedder,
+                conn=conn,
             )
+        except ValueError as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
         finally:
             conn.close()
         return json.dumps({"ok": True, "result": res}, indent=2)
@@ -1102,6 +1130,7 @@ class WorkspaceAgentHandlers:
                 suggested_target=suggested_target,
                 vector_backend=backend,
                 embedder=embedder,
+                conn=conn,
             )
             return json.dumps({"ok": True, "result": note}, indent=2)
         except (ValueError, PermissionError) as exc:
@@ -1119,6 +1148,7 @@ class WorkspaceAgentHandlers:
                 note_id=note_id,
                 reason=reason,
                 vector_backend=backend,
+                conn=conn,
             )
             return json.dumps({"ok": True, "result": note}, indent=2)
         except (ValueError, PermissionError) as exc:
@@ -1177,6 +1207,7 @@ class WorkspaceAgentHandlers:
                 note_ids=list(note_ids),
                 promoted_to_relative=promoted_to_relative,
                 vector_backend=backend,
+                conn=conn,
             )
             return json.dumps({"ok": True, "result": res}, indent=2)
         except (ValueError, PermissionError, FileNotFoundError) as exc:

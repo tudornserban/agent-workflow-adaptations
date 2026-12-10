@@ -725,6 +725,166 @@ class TestEpisodicAndPromotion(unittest.TestCase):
             self.assertEqual(st_esc_quiet["state"], "ESCALATED")
             self.assertIn("episodic_promotion_summary", st_esc_quiet)
 
+    def test_vector_delete_runs_post_commit_without_nested_transaction_and_promote_draft_rejects_directory_target(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root, "vec-post", "VecPost")
+            kb_dir = root / ".workflow-kb"
+            embedder = _HashEmbedder()
+
+            conn = open_kb_connection(kb_paths(kb_dir)["db_path"])
+            try:
+                real_backend = SqliteBlobVectorBackend(conn)
+                delete_events: list[tuple[str, list[str], bool, int]] = []
+
+                class _SpyBackend:
+                    backend_name = "sqlite_blob"
+
+                    def ensure_space(self, space_id: str, modality: str, model_id: str, dims: int) -> None:
+                        real_backend.ensure_space(space_id, modality, model_id, dims)
+
+                    def upsert(self, space_id: str, records: list[tuple[str, str, list[float]]]) -> int:
+                        return real_backend.upsert(space_id, records)
+
+                    def list_spaces(self) -> list[dict[str, object]]:
+                        return real_backend.list_spaces()
+
+                    def search_filtered(
+                        self, space_id: str, query_vector: list[float], candidate_chunk_ids: set[str], top_k: int
+                    ) -> list[tuple[str, float]]:
+                        return real_backend.search_filtered(space_id, query_vector, candidate_chunk_ids, top_k)
+
+                    def delete(self, space_id: str, chunk_ids: list[str]) -> int:
+                        remaining_chunks = int(
+                            conn.execute(
+                                f"SELECT COUNT(*) FROM chunks WHERE chunk_id IN ({','.join('?' for _ in chunk_ids)})",
+                                chunk_ids,
+                            ).fetchone()[0]
+                        )
+                        delete_events.append((space_id, list(chunk_ids), conn.in_transaction, remaining_chunks))
+                        return real_backend.delete(space_id, chunk_ids)
+
+                spy = _SpyBackend()
+                n1 = write_note(
+                    kb_dir,
+                    author_role="implementer",
+                    project_id="vec-post",
+                    kind="gotcha",
+                    title="Retract post-commit check",
+                    body="Lockstep vector test 1.",
+                    vector_backend=spy,
+                    embedder=embedder,
+                    conn=conn,
+                )
+                n2 = write_note(
+                    kb_dir,
+                    author_role="implementer",
+                    project_id="vec-post",
+                    kind="gotcha",
+                    title="GC post-commit check",
+                    body="Lockstep vector test 2.",
+                    ttl_days=5,
+                    vector_backend=spy,
+                    embedder=embedder,
+                    conn=conn,
+                )
+                n3 = write_note(
+                    kb_dir,
+                    author_role="implementer",
+                    project_id="vec-post",
+                    kind="gotcha",
+                    title="Promote post-commit check",
+                    body="Lockstep vector test 3.",
+                    vector_backend=spy,
+                    embedder=embedder,
+                    conn=conn,
+                )
+
+                # Directory target on promote_draft must raise ValueError, not IsADirectoryError
+                dir_target = repo / "specs" / "feat-dir" / "notes.md"
+                dir_target.mkdir(parents=True)
+                cfg = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+                with self.assertRaises(ValueError):
+                    promote_draft(
+                        kb_dir,
+                        agent_role="coordinator",
+                        repo_root=repo,
+                        note_ids=[n3["note_id"]],
+                        target_relative="specs/feat-dir/notes.md",
+                        config=cfg,
+                        write_mode="append",
+                    )
+                with self.assertRaises(ValueError):
+                    promote_draft(
+                        kb_dir,
+                        agent_role="coordinator",
+                        repo_root=repo,
+                        note_ids=[n3["note_id"]],
+                        target_relative="specs/feat-dir/notes.md",
+                        config=cfg,
+                        write_mode="new_version",
+                    )
+
+                # 1. retract_note deletes backend vectors strictly after SQLite commit
+                retract_note(
+                    kb_dir,
+                    agent_role="implementer",
+                    note_id=n1["note_id"],
+                    reason="stale",
+                    vector_backend=spy,
+                    conn=conn,
+                )
+                self.assertEqual(len(delete_events), 1)
+                self.assertEqual(delete_events[-1][1], [n1["note_id"]])
+                self.assertFalse(delete_events[-1][2], "vector_backend.delete must run outside SQLite transaction")
+                self.assertEqual(delete_events[-1][3], 0)
+
+                # 2. gc_expired deletes backend vectors strictly after SQLite commit
+                future = datetime.now(timezone.utc) + timedelta(days=10)
+                gc_expired(kb_dir, now_utc=future, vector_backend=spy, conn=conn)
+                self.assertEqual(len(delete_events), 2)
+                self.assertEqual(delete_events[-1][1], [n2["note_id"]])
+                self.assertFalse(delete_events[-1][2])
+                self.assertEqual(delete_events[-1][3], 0)
+
+                # 3. promote_mark deletes backend vectors strictly after SQLite commit
+                target_file = repo / "specs" / "feat-dir" / "promoted.md"
+                target_file.write_text("# Promoted\n", encoding="utf-8")
+                promote_mark(
+                    kb_dir,
+                    agent_role="coordinator",
+                    repo_root=repo,
+                    note_ids=[n3["note_id"]],
+                    promoted_to_relative="specs/feat-dir/promoted.md",
+                    vector_backend=spy,
+                    conn=conn,
+                )
+                self.assertEqual(len(delete_events), 3)
+                self.assertEqual(delete_events[-1][1], [n3["note_id"]])
+                self.assertFalse(delete_events[-1][2])
+                self.assertEqual(delete_events[-1][3], 0)
+
+                # 4. replay_episodic_log deletes stale episodic vectors strictly after SQLite commit
+                write_note(
+                    kb_dir,
+                    author_role="implementer",
+                    project_id="vec-post",
+                    kind="gotcha",
+                    title="Replay post-commit check",
+                    body="Active note for replay.",
+                    vector_backend=spy,
+                    embedder=embedder,
+                    conn=conn,
+                )
+                prev_len = len(delete_events)
+                replay_episodic_log(kb_dir, conn, vector_backend=spy, embedder=embedder)
+                self.assertEqual(len(delete_events), prev_len + 1)
+                self.assertFalse(delete_events[-1][2])
+            finally:
+                conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
