@@ -21,6 +21,50 @@ VALID_MATURITY_TIERS = frozenset({"T0", "T1", "T2", "T3"})
 VALID_GIT_HOSTS = frozenset({"gitlab", "github"})
 VALID_MR_MODES = frozenset({"gitlab_push_options", "gh_cli", "manual"})
 VALID_BUDGET_POSTURES = frozenset({"zero_cost_first", "indie_lean", "commercial_custom"})
+VALID_PLAYTEST_TIERS = frozenset({"local", "budget", "balanced", "frontier"})
+PLAYTEST_TOP_KEYS = frozenset({"enabled", "aspect1_deterministic", "aspect2_qualitative", "fsm_hooks"})
+PLAYTEST_A1_KEYS = frozenset(
+    {"enabled", "command", "report_path", "seed_count", "timeout_seconds", "hard_fail_thresholds"}
+)
+PLAYTEST_A1_THRESHOLD_KEYS = frozenset(
+    {
+        "max_invariant_violations",
+        "max_rollback_desyncs",
+        "max_crashes",
+        "max_softlocks",
+        "min_bot_completion_rate",
+    }
+)
+PLAYTEST_A2_KEYS = frozenset(
+    {
+        "enabled",
+        "pitch_path",
+        "persona_panel",
+        "persona_overrides_path",
+        "scenarios",
+        "digest_token_budget",
+        "model_tier",
+        "local_endpoint",
+        "local_model",
+        "use_context_cache",
+        "use_batch_api",
+        "spend_ceiling_per_run_usd",
+        "spend_ceiling_monthly_usd",
+        "live_probe_max_calls",
+        "output_dir",
+    }
+)
+PLAYTEST_PANEL_KEYS = frozenset({"target_niche", "adjacent_skeptics"})
+PLAYTEST_SCENARIO_KEYS = frozenset({"id", "name", "description", "report_path", "keyframe_dir"})
+PLAYTEST_FSM_HOOK_KEYS = frozenset(
+    {
+        "aspect1_in_verifying",
+        "aspect1_blocks_reviewing",
+        "aspect2_milestone_only",
+        "aspect2_blocks_engineering_loop",
+        "aspect2_trigger_gates",
+    }
+)
 ASSET_PROFILE_KEYS = frozenset(
     {
         "manifest_path",
@@ -317,7 +361,164 @@ def validate_project_config_dict(raw: dict[str, Any]) -> list[str]:
         errors.extend(_validate_knowledge_memory(raw["knowledge_memory"]))
     if "access_overrides" in raw:
         errors.extend(_validate_access_overrides(raw["access_overrides"]))
+    if "playtest" in raw:
+        _validate_playtest_block(raw["playtest"], errors)
     return errors
+
+
+def _is_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool)
+
+
+def _is_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool)
+
+
+def _validate_playtest_block(pt: Any, errors: list[str]) -> None:
+    if not isinstance(pt, dict):
+        errors.append("playtest must be a mapping")
+        return
+    for k in pt:
+        if k not in PLAYTEST_TOP_KEYS:
+            errors.append(f"unknown key in playtest: {k}")
+    if "enabled" in pt and not isinstance(pt["enabled"], bool):
+        errors.append("playtest.enabled must be a boolean")
+
+    if "aspect1_deterministic" in pt:
+        a1 = pt["aspect1_deterministic"]
+        if not isinstance(a1, dict):
+            errors.append("playtest.aspect1_deterministic must be a mapping")
+        else:
+            for k in a1:
+                if k not in PLAYTEST_A1_KEYS:
+                    errors.append(f"unknown key in playtest.aspect1_deterministic: {k}")
+            if "enabled" in a1 and not isinstance(a1["enabled"], bool):
+                errors.append("playtest.aspect1_deterministic.enabled must be a boolean")
+            if "command" in a1 and not isinstance(a1["command"], str):
+                errors.append("playtest.aspect1_deterministic.command must be a string")
+            if "report_path" in a1:
+                _, path_err = normalize_repo_path(a1["report_path"])
+                if path_err:
+                    errors.append(f"playtest.aspect1_deterministic.report_path: {path_err}")
+            if "seed_count" in a1 and (not _is_int(a1["seed_count"]) or a1["seed_count"] < 1):
+                errors.append("playtest.aspect1_deterministic.seed_count must be an integer >= 1")
+            if "timeout_seconds" in a1 and (not _is_int(a1["timeout_seconds"]) or a1["timeout_seconds"] < 1):
+                errors.append("playtest.aspect1_deterministic.timeout_seconds must be an integer >= 1")
+            if "hard_fail_thresholds" in a1:
+                ht = a1["hard_fail_thresholds"]
+                if not isinstance(ht, dict):
+                    errors.append("playtest.aspect1_deterministic.hard_fail_thresholds must be a mapping")
+                else:
+                    for hk in ht:
+                        if hk not in PLAYTEST_A1_THRESHOLD_KEYS:
+                            errors.append(f"unknown key in playtest.aspect1_deterministic.hard_fail_thresholds: {hk}")
+                    for ik in ("max_invariant_violations", "max_rollback_desyncs", "max_crashes", "max_softlocks"):
+                        if ik in ht and (not _is_int(ht[ik]) or ht[ik] < 0):
+                            errors.append(f"playtest.aspect1_deterministic.hard_fail_thresholds.{ik} must be integer >= 0")
+                    if "min_bot_completion_rate" in ht:
+                        rate = ht["min_bot_completion_rate"]
+                        if not _is_num(rate) or not (0.0 <= float(rate) <= 1.0):
+                            errors.append(
+                                "playtest.aspect1_deterministic.hard_fail_thresholds.min_bot_completion_rate must be between 0.0 and 1.0"
+                            )
+
+    if "aspect2_qualitative" in pt:
+        a2 = pt["aspect2_qualitative"]
+        if not isinstance(a2, dict):
+            errors.append("playtest.aspect2_qualitative must be a mapping")
+        else:
+            for k in a2:
+                if k not in PLAYTEST_A2_KEYS:
+                    errors.append(f"unknown key in playtest.aspect2_qualitative: {k}")
+            for bk in ("enabled", "use_context_cache", "use_batch_api"):
+                if bk in a2 and not isinstance(a2[bk], bool):
+                    errors.append(f"playtest.aspect2_qualitative.{bk} must be a boolean")
+            for pk in ("pitch_path", "persona_overrides_path"):
+                if pk in a2 and a2[pk] is not None:
+                    _, path_err = normalize_repo_path(a2[pk])
+                    if path_err:
+                        errors.append(f"playtest.aspect2_qualitative.{pk}: {path_err}")
+            if "output_dir" in a2:
+                _, path_err = normalize_repo_path(a2["output_dir"])
+                if path_err:
+                    errors.append(f"playtest.aspect2_qualitative.output_dir: {path_err}")
+            if "digest_token_budget" in a2:
+                dtb = a2["digest_token_budget"]
+                if not _is_int(dtb) or dtb < 256 or dtb > 5000:
+                    errors.append("playtest.aspect2_qualitative.digest_token_budget must be an integer between 256 and 5000")
+            if "model_tier" in a2 and not _in_enum(a2["model_tier"], VALID_PLAYTEST_TIERS):
+                errors.append(f"playtest.aspect2_qualitative.model_tier must be one of {sorted(VALID_PLAYTEST_TIERS)}")
+            if "local_endpoint" in a2 and not _is_non_empty_str(a2["local_endpoint"]):
+                errors.append("playtest.aspect2_qualitative.local_endpoint must be a non-empty string")
+            if "local_model" in a2 and a2["local_model"] is not None and not _is_non_empty_str(a2["local_model"]):
+                errors.append("playtest.aspect2_qualitative.local_model must be a non-empty string or null")
+            for sk in ("spend_ceiling_per_run_usd", "spend_ceiling_monthly_usd"):
+                if sk in a2 and (not _is_num(a2[sk]) or float(a2[sk]) < 0.0):
+                    errors.append(f"playtest.aspect2_qualitative.{sk} must be a number >= 0")
+            if "live_probe_max_calls" in a2:
+                lpmc = a2["live_probe_max_calls"]
+                if not _is_int(lpmc) or lpmc < 1 or lpmc > 15:
+                    errors.append("playtest.aspect2_qualitative.live_probe_max_calls must be an integer between 1 and 15")
+            if "persona_panel" in a2:
+                pp = a2["persona_panel"]
+                if not isinstance(pp, dict):
+                    errors.append("playtest.aspect2_qualitative.persona_panel must be a mapping")
+                else:
+                    for pk in pp:
+                        if pk not in PLAYTEST_PANEL_KEYS:
+                            errors.append(f"unknown key in playtest.aspect2_qualitative.persona_panel: {pk}")
+                    for gk in ("target_niche", "adjacent_skeptics"):
+                        if gk in pp:
+                            gv = pp[gk]
+                            if not isinstance(gv, list) or any(not _is_non_empty_str(x) for x in gv):
+                                errors.append(
+                                    f"playtest.aspect2_qualitative.persona_panel.{gk} must be a list of non-empty strings"
+                                )
+            if "scenarios" in a2:
+                scs = a2["scenarios"]
+                if not isinstance(scs, list):
+                    errors.append("playtest.aspect2_qualitative.scenarios must be a list")
+                else:
+                    for sidx, sc in enumerate(scs):
+                        sctx = f"playtest.aspect2_qualitative.scenarios[{sidx}]"
+                        if not isinstance(sc, dict):
+                            errors.append(f"{sctx} must be a mapping")
+                            continue
+                        for sk in sc:
+                            if sk not in PLAYTEST_SCENARIO_KEYS:
+                                errors.append(f"unknown key in {sctx}: {sk}")
+                        for sreq in ("id", "name"):
+                            if not _is_non_empty_str(sc.get(sreq)):
+                                errors.append(f"{sctx}.{sreq} must be a non-empty string")
+                        if "description" in sc and not isinstance(sc["description"], str):
+                            errors.append(f"{sctx}.description must be a string")
+                        for spk in ("report_path", "keyframe_dir"):
+                            if spk in sc and sc[spk] is not None:
+                                _, path_err = normalize_repo_path(sc[spk])
+                                if path_err:
+                                    errors.append(f"{sctx}.{spk}: {path_err}")
+
+    if "fsm_hooks" in pt:
+        fh = pt["fsm_hooks"]
+        if not isinstance(fh, dict):
+            errors.append("playtest.fsm_hooks must be a mapping")
+        else:
+            for k in fh:
+                if k not in PLAYTEST_FSM_HOOK_KEYS:
+                    errors.append(f"unknown key in playtest.fsm_hooks: {k}")
+            for bk in ("aspect1_in_verifying", "aspect1_blocks_reviewing"):
+                if bk in fh and not isinstance(fh[bk], bool):
+                    errors.append(f"playtest.fsm_hooks.{bk} must be a boolean")
+            if "aspect2_milestone_only" in fh and fh["aspect2_milestone_only"] is not True:
+                errors.append("playtest.fsm_hooks.aspect2_milestone_only must be true")
+            if "aspect2_blocks_engineering_loop" in fh and fh["aspect2_blocks_engineering_loop"] is not False:
+                errors.append(
+                    "playtest.fsm_hooks.aspect2_blocks_engineering_loop must be false (Aspect 2 must never block engineering loops)"
+                )
+            if "aspect2_trigger_gates" in fh:
+                tg = fh["aspect2_trigger_gates"]
+                if not isinstance(tg, list) or any(not _is_non_empty_str(x) for x in tg):
+                    errors.append("playtest.fsm_hooks.aspect2_trigger_gates must be a list of non-empty strings")
 
 
 def validate_asset_manifest_dict(

@@ -18,11 +18,19 @@ from workflow.config_loader import discover_workflow_root, load_project_config
 
 
 def _estimate_run_cost(run: dict[str, Any], pricing: dict[str, Any]) -> float:
+    if isinstance(run.get("actual_cost_usd"), (int, float)) and not isinstance(run.get("actual_cost_usd"), bool):
+        return float(run["actual_cost_usd"])
     if isinstance(run.get("estimated_cost_usd"), (int, float)) and not isinstance(run.get("estimated_cost_usd"), bool):
         return float(run["estimated_cost_usd"])
-    in_tok = run.get("estimated_input_tokens")
-    out_tok = run.get("estimated_output_tokens")
-    if not isinstance(in_tok, int) and not isinstance(out_tok, int):
+    in_tok = run.get("actual_input_tokens")
+    if not isinstance(in_tok, int) or isinstance(in_tok, bool):
+        in_tok = run.get("estimated_input_tokens")
+    out_tok = run.get("actual_output_tokens")
+    if not isinstance(out_tok, int) or isinstance(out_tok, bool):
+        out_tok = run.get("estimated_output_tokens")
+    if (not isinstance(in_tok, int) or isinstance(in_tok, bool)) and (
+        not isinstance(out_tok, int) or isinstance(out_tok, bool)
+    ):
         return 0.0
     tiers = (pricing or {}).get("tiers") or {}
     default_price = ((pricing or {}).get("models") or {}).get("default") or {
@@ -45,6 +53,7 @@ def _discover_telemetry_files(repo_root: Path, specs_dir: str = "specs") -> list
         repo_root / "docs" / "specs",
         repo_root / "docs" / "telemetry",
         repo_root / "workflow" / "logs" / "telemetry",
+        repo_root / "workflow" / "logs" / "playtest",
     ]
     seen: set[Path] = set()
     for base in search_roots:
@@ -54,7 +63,7 @@ def _discover_telemetry_files(repo_root: Path, specs_dir: str = "specs") -> list
             rp = p.resolve()
             if rp in seen:
                 continue
-            if "telemetry" in p.parts or p.name.startswith("telemetry"):
+            if "telemetry" in p.parts or p.name.startswith("telemetry") or p.name.endswith("-telemetry.json"):
                 seen.add(rp)
                 found.append(p)
     return sorted(found)

@@ -19,6 +19,7 @@ if __package__ in (None, ""):
 from workflow.config_loader import load_project_config
 from workflow.knowledge.promotion import build_feature_promotion_summary
 from workflow.knowledge.schema import resolve_kb_dir
+from workflow.playtest.runner import run_aspect1_verify
 from workflow.tools.validate_handoff import validate_payload
 
 ADVANCE_TRANSITIONS: dict[str, str] = {
@@ -321,10 +322,69 @@ def advance_feature(
         elif payload.get("handoff_schema") == "ReviewHandoff":
             if payload.get("verdict") != "pass":
                 raise ValueError("Cannot advance from REVIEWING unless ReviewHandoff.verdict == 'pass'")
+        elif payload.get("handoff_schema") == "PlaytestVerdictHandoff":
+            aspect = payload.get("aspect")
+            if aspect == "aspect2_qualitative":
+                state_doc.setdefault("advisory_playtest_verdicts", []).append(
+                    {
+                        "run_id": payload.get("run_id"),
+                        "milestone": payload.get("milestone"),
+                        "status": payload.get("status"),
+                        "handoff_path": str(handoff_path) if handoff_path else None,
+                    }
+                )
+            elif aspect == "aspect1_deterministic" and cur == "VERIFYING":
+                if payload.get("status") != "pass":
+                    pt_hooks = ((cfg.get("playtest") or {}).get("fsm_hooks")) or {}
+                    if bool(pt_hooks.get("aspect1_blocks_reviewing", True)):
+                        failed_doc = fail_feature(
+                            repo,
+                            feature_id,
+                            reason=f"Aspect 1 deterministic playtest failed: {payload.get('summary', 'threshold breach')}",
+                            config=cfg,
+                            kb_dir=kb_dir,
+                        )
+                        failed_doc["last_aspect1_passed"] = False
+                        failed_doc["aspect1_gate_blocked"] = True
+                        _save_state(repo, feature_id, failed_doc, cfg)
+                        return failed_doc
+                else:
+                    state_doc["last_aspect1_passed"] = True
+                    state_doc["aspect1_gate_blocked"] = False
         elif "telemetry_schema_version" in payload:
             state_doc["wrong_assumptions_total"] = int(state_doc.get("wrong_assumptions_total", 0)) + int(
                 payload.get("wrong_assumptions_count", 0)
             )
+
+    # Automatic Aspect 1 deterministic playtest gate inside VERIFYING
+    provided_passing_a1 = (
+        payload is not None
+        and payload.get("handoff_schema") == "PlaytestVerdictHandoff"
+        and payload.get("aspect") == "aspect1_deterministic"
+        and payload.get("status") == "pass"
+    )
+    pt_cfg = cfg.get("playtest") or {}
+    a1_cfg = pt_cfg.get("aspect1_deterministic") or {}
+    pt_hooks = pt_cfg.get("fsm_hooks") or {}
+    if (
+        cur == "VERIFYING"
+        and not provided_passing_a1
+        and bool(pt_cfg.get("enabled", False))
+        and bool(a1_cfg.get("enabled", False))
+        and bool(pt_hooks.get("aspect1_in_verifying", True))
+    ):
+        a1_res = run_aspect1_verify(repo, cfg, feature_id=feature_id)
+        if not a1_res["ok"] and bool(pt_hooks.get("aspect1_blocks_reviewing", True)):
+            summary = ((a1_res.get("handoff") or {}).get("summary")) or "Aspect 1 verification failed"
+            failed_doc = fail_feature(repo, feature_id, reason=summary, config=cfg, kb_dir=kb_dir)
+            failed_doc["last_aspect1_passed"] = False
+            failed_doc["aspect1_gate_blocked"] = True
+            failed_doc["last_aspect1_handoff"] = a1_res.get("handoff_path")
+            _save_state(repo, feature_id, failed_doc, cfg)
+            return failed_doc
+        state_doc["last_aspect1_passed"] = bool(a1_res["ok"])
+        state_doc["aspect1_gate_blocked"] = False
+        state_doc["last_aspect1_handoff"] = a1_res.get("handoff_path")
 
     nxt = ADVANCE_TRANSITIONS[cur]
     now = _utc_now()
@@ -384,6 +444,16 @@ def fail_feature(
     cur = state_doc["state"]
     if cur == "FEATURE_READY":
         raise ValueError("Cannot fail a feature that is already in terminal state 'FEATURE_READY'")
+    if (
+        payload is not None
+        and payload.get("handoff_schema") == "PlaytestVerdictHandoff"
+        and payload.get("aspect") == "aspect2_qualitative"
+        and cur in ("IMPLEMENTING", "VERIFYING", "DEBUGGING", "REVIEWING")
+    ):
+        raise ValueError(
+            "Aspect 2 qualitative playtest critiques are non-blocking and cannot fail engineering loop states; "
+            "convert recurring issues into new TaskHandoff tickets."
+        )
 
     if wrong_assumptions > 0:
         state_doc["wrong_assumptions_total"] = int(state_doc.get("wrong_assumptions_total", 0)) + int(wrong_assumptions)
@@ -462,6 +532,7 @@ def run_dry_run(
         sim_repo = Path(tmp)
         sim_cfg = dict(cfg)
         sim_cfg["module_workflow"] = dict(cfg.get("module_workflow") or {}, enabled=False)
+        sim_cfg["playtest"] = dict(cfg.get("playtest") or {}, enabled=False)
         st = init_feature(sim_repo, "dry-run-feat", difficulty="low", config=sim_cfg)
         path = [st["state"]]
         for _ in range(5):
@@ -547,6 +618,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(json.dumps(out, indent=2))
+    if args.command == "advance" and out.get("aspect1_gate_blocked"):
+        return 1
     return 0
 
 

@@ -8,7 +8,7 @@ Execute micro-TDD strictly within `TaskHandoff.scope.allowed_write_paths`, run t
 
 ## Responsibilities
 1. **Strict Scope Compliance:** Edit ONLY paths permitted by `TaskHandoff.scope.allowed_write_paths`. Never touch `protected_write_prefixes`, `forbidden_paths`, or unrelated modules. If an out-of-scope edit is unavoidable, return `status: "blocked"` with the exact reason.
-2. **Micro-TDD Cycle:** Write failing unit test(s) first → verify RED → write minimal clean implementation → verify GREEN → run full project verification commands (`project.yaml:verification_commands`).
+2. **Micro-TDD Cycle:** Write failing unit test(s) first → verify RED → write minimal clean implementation → verify GREEN → run full project verification commands (`project.yaml:verification_commands`) and `playtest verify` when `playtest.aspect1_deterministic.enabled: true`.
 3. **Domain Discipline:** Preserve determinism (`DeterministicRNG`), pure core header hygiene, wire-contract parity, and module semver/changelog rules where applicable.
 4. **Truthful Handoff & Telemetry:** Emit `ResultHandoff` listing exact `files_modified`, real `commands_executed` with actual `exit_code`s, `assumptions`, and `preference_citations`. Omit unmeasured token/cost/model fields in `AgentRunTelemetry`.
 

@@ -11,6 +11,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from workflow.orchestrator import state_machine
+from workflow.playtest import cli as playtest_cli
 from workflow.tools import (
     build_knowledge_index,
     check_project,
@@ -30,6 +31,7 @@ SUBCOMMANDS = {
     "git-mr": git_mr.main,
     "divergence": check_upstream_divergence.main,
     "check-project": check_project.main,
+    "playtest": playtest_cli.main,
 }
 
 

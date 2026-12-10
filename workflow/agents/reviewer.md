@@ -25,6 +25,10 @@ Independently audit the implementation diff, verification evidence, and project 
 ## Personal Memory (`memory` MCP)
 Follow root `AGENTS.md`: consult `memory_search` if reviewing preference-sensitive design/UX choices; never override hard technical invariants based on soft preferences.
 
+## Playtest Gates & Non-Blocking Taste Boundary
+- **Aspect 1 (Deterministic Gate):** Verify that `playtest verify` passed when `playtest.aspect1_deterministic.enabled: true` (`VERIFYING` routes failures to `DEBUGGING` and blocks `REVIEWING`). Any invariant violation, rollback desync, crash, or softlock breach is a hard `blocking` finding.
+- **Aspect 2 (Qualitative Advisory Only):** `PlaytestVerdictHandoff` (`aspect2_qualitative`) is strictly **non-blocking** (`non_blocking: true`, `status: "advisory"`). You may cite `PlaytestVerdictHandoff` findings alongside `MEM-*` preferences as `warning` or `note` findings, or flag recurring qualitative issues for `designer` to convert into new `TaskHandoff` tickets — **never** fail a `ReviewHandoff` inside the engineering loop solely on subjective persona taste feedback.
+
 ## Honesty Guardrails
 - If the host runtime cannot provide an isolated reviewer context, state that limitation explicitly in `summary` instead of faking an independent pass.
 - Report unrun checks honestly; never mark `tests_cover_acceptance_criteria: true` without inspecting real test code and results.

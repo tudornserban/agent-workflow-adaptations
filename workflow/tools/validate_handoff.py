@@ -433,6 +433,10 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
     }
     optional = {
         "actual_model",
+        "actual_input_tokens",
+        "actual_output_tokens",
+        "cached_input_tokens",
+        "actual_cost_usd",
         "estimated_input_tokens",
         "estimated_output_tokens",
         "estimated_cost_usd",
@@ -480,21 +484,283 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
             v = data[arr_field]
             if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
                 errors.append(f"{arr_field} must be an array of strings")
-    for opt_int in ("estimated_input_tokens", "estimated_output_tokens"):
+    for opt_int in (
+        "actual_input_tokens",
+        "actual_output_tokens",
+        "cached_input_tokens",
+        "estimated_input_tokens",
+        "estimated_output_tokens",
+    ):
         if opt_int in data and data[opt_int] is not None:
             v = data[opt_int]
             if isinstance(v, bool) or not isinstance(v, int) or v < 0:
                 errors.append(f"{opt_int} must be integer >= 0 or null")
-    if "estimated_cost_usd" in data and data["estimated_cost_usd"] is not None:
-        v = data["estimated_cost_usd"]
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
-            errors.append("estimated_cost_usd must be number >= 0 or null")
+    for opt_cost in ("actual_cost_usd", "estimated_cost_usd"):
+        if opt_cost in data and data[opt_cost] is not None:
+            v = data[opt_cost]
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+                errors.append(f"{opt_cost} must be number >= 0 or null")
     if "review_verdict" in data and data["review_verdict"] is not None:
         if data["review_verdict"] not in ("pass", "fail", "conditional"):
             errors.append(f"invalid review_verdict: {data['review_verdict']!r}")
     for opt_str in ("actual_model", "module_id"):
         if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
             errors.append(f"{opt_str} must be string or null")
+    return errors
+
+
+def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    del config
+    errors: list[str] = []
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "aspect",
+        "feature_id",
+        "run_id",
+        "from_role",
+        "to_role",
+        "created_at",
+        "non_blocking",
+        "status",
+        "summary",
+    }
+    optional = {
+        "milestone",
+        "tier",
+        "aspect1_checks",
+        "digest_metrics",
+        "persona_verdicts",
+        "live_probe_summary",
+        "recurring_issue_candidates",
+        "telemetry_path",
+        "preference_citations",
+    }
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+
+    if data.get("schema_version") != 2:
+        errors.append("schema_version must be 2")
+    aspect = data.get("aspect")
+    if aspect not in ("aspect1_deterministic", "aspect2_qualitative"):
+        errors.append(f"invalid aspect: {aspect!r}")
+    for f in ("feature_id", "run_id"):
+        if f in data:
+            _check_non_empty_str(data[f], f, errors)
+    if "summary" in data:
+        _check_non_empty_str(data["summary"], "summary", errors, max_len=4000)
+    if data.get("from_role") not in ROLE_IDS:
+        errors.append(f"invalid from_role: {data.get('from_role')!r}")
+    if data.get("to_role") not in ROLE_IDS:
+        errors.append(f"invalid to_role: {data.get('to_role')!r}")
+    if "created_at" in data:
+        _check_iso8601(data["created_at"], "created_at", errors)
+    if not isinstance(data.get("non_blocking"), bool):
+        errors.append("non_blocking must be boolean")
+
+    status = data.get("status")
+    if status not in ("pass", "fail", "advisory"):
+        errors.append(f"invalid status: {status!r}")
+
+    if "milestone" in data and data["milestone"] is not None:
+        _check_non_empty_str(data["milestone"], "milestone", errors)
+    if "tier" in data and data["tier"] is not None:
+        if data["tier"] not in ("local", "budget", "balanced", "frontier"):
+            errors.append(f"invalid tier: {data['tier']!r}")
+    if "telemetry_path" in data and data["telemetry_path"] is not None:
+        if not isinstance(data["telemetry_path"], str):
+            errors.append("telemetry_path must be string or null")
+    for arr_field in ("recurring_issue_candidates", "preference_citations"):
+        if arr_field in data:
+            v = data[arr_field]
+            if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+                errors.append(f"{arr_field} must be an array of non-empty strings")
+
+    # Aspect-specific invariants
+    if aspect == "aspect1_deterministic":
+        if status not in ("pass", "fail"):
+            errors.append("aspect1_deterministic status must be 'pass' or 'fail'")
+        a1 = data.get("aspect1_checks")
+        if not isinstance(a1, dict):
+            errors.append("aspect1_deterministic requires aspect1_checks object")
+        else:
+            a1_req = {"command", "exit_code", "timed_out", "seed_count", "threshold_breaches"}
+            a1_opt = {
+                "completed_runs",
+                "bot_completion_rate",
+                "invariant_violations",
+                "rollback_desyncs",
+                "crashes",
+                "softlocks",
+                "report_path",
+            }
+            for k in sorted(a1_req - set(a1.keys())):
+                errors.append(f"aspect1_checks missing required field: {k}")
+            for k in sorted(set(a1.keys()) - a1_req - a1_opt):
+                errors.append(f"aspect1_checks has unexpected property: {k}")
+            if "command" in a1:
+                _check_non_empty_str(a1["command"], "aspect1_checks.command", errors)
+            if "exit_code" in a1 and (isinstance(a1["exit_code"], bool) or not isinstance(a1["exit_code"], int)):
+                errors.append("aspect1_checks.exit_code must be integer")
+            if "timed_out" in a1 and not isinstance(a1["timed_out"], bool):
+                errors.append("aspect1_checks.timed_out must be boolean")
+            for ik in ("seed_count", "completed_runs", "invariant_violations", "rollback_desyncs", "crashes", "softlocks"):
+                if ik in a1 and a1[ik] is not None:
+                    v = a1[ik]
+                    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+                        errors.append(f"aspect1_checks.{ik} must be integer >= 0")
+            if "bot_completion_rate" in a1 and a1["bot_completion_rate"] is not None:
+                v = a1["bot_completion_rate"]
+                if isinstance(v, bool) or not isinstance(v, (int, float)) or not (0.0 <= float(v) <= 1.0):
+                    errors.append("aspect1_checks.bot_completion_rate must be between 0.0 and 1.0")
+            if "threshold_breaches" in a1:
+                tb = a1["threshold_breaches"]
+                if not isinstance(tb, list) or not all(isinstance(x, str) and x.strip() for x in tb):
+                    errors.append("aspect1_checks.threshold_breaches must be an array of non-empty strings")
+            if "report_path" in a1 and a1["report_path"] is not None and not isinstance(a1["report_path"], str):
+                errors.append("aspect1_checks.report_path must be string or null")
+
+    if aspect == "aspect2_qualitative":
+        if data.get("non_blocking") is not True:
+            errors.append("aspect2_qualitative must set non_blocking: true")
+        if status != "advisory":
+            errors.append("aspect2_qualitative status must be 'advisory'")
+        if not isinstance(data.get("milestone"), str) or not str(data.get("milestone")).strip():
+            errors.append("aspect2_qualitative requires a non-empty milestone")
+        pv = data.get("persona_verdicts")
+        if not isinstance(pv, list) or len(pv) < 1:
+            errors.append("aspect2_qualitative requires non-empty persona_verdicts array")
+
+    if "digest_metrics" in data and data["digest_metrics"] is not None:
+        dm = data["digest_metrics"]
+        if not isinstance(dm, dict):
+            errors.append("digest_metrics must be an object or null")
+        else:
+            dm_req = {"digest_token_budget", "digest_estimated_tokens", "truncated"}
+            dm_opt = {
+                "seed_count",
+                "completion_rate",
+                "invariant_violations",
+                "rollback_desyncs",
+                "crashes",
+                "softlocks",
+                "digest_path",
+            }
+            for k in sorted(dm_req - set(dm.keys())):
+                errors.append(f"digest_metrics missing required field: {k}")
+            for k in sorted(set(dm.keys()) - dm_req - dm_opt):
+                errors.append(f"digest_metrics has unexpected property: {k}")
+            for ik in ("digest_token_budget", "digest_estimated_tokens"):
+                if ik in dm:
+                    v = dm[ik]
+                    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+                        errors.append(f"digest_metrics.{ik} must be integer >= 1")
+            if "truncated" in dm and not isinstance(dm["truncated"], bool):
+                errors.append("digest_metrics.truncated must be boolean")
+
+    if "persona_verdicts" in data and data["persona_verdicts"] is not None:
+        pv = data["persona_verdicts"]
+        if not isinstance(pv, list):
+            errors.append("persona_verdicts must be an array")
+        else:
+            for idx, item in enumerate(pv):
+                pctx = f"persona_verdicts[{idx}]"
+                if not isinstance(item, dict):
+                    errors.append(f"{pctx} must be an object")
+                    continue
+                p_req = {"persona_id", "panel_group", "verdict", "review_exercise", "friction_findings"}
+                for k in sorted(p_req - set(item.keys())):
+                    errors.append(f"{pctx} missing required field: {k}")
+                for k in sorted(set(item.keys()) - p_req):
+                    errors.append(f"{pctx} has unexpected property: {k}")
+                if "persona_id" in item:
+                    _check_non_empty_str(item["persona_id"], f"{pctx}.persona_id", errors)
+                if item.get("panel_group") not in ("target_niche", "adjacent_skeptic"):
+                    errors.append(f"{pctx}.panel_group invalid: {item.get('panel_group')!r}")
+                if item.get("verdict") not in ("would_play", "mixed", "would_bounce"):
+                    errors.append(f"{pctx}.verdict invalid: {item.get('verdict')!r}")
+
+                re_obj = item.get("review_exercise")
+                if not isinstance(re_obj, dict):
+                    errors.append(f"{pctx}.review_exercise must be an object")
+                else:
+                    re_req = {
+                        "what_i_came_for",
+                        "what_happened",
+                        "presentation_or_readability_cue",
+                        "what_it_cost_me",
+                        "what_would_change_my_verdict",
+                        "cited_evidence_ticks",
+                    }
+                    for k in sorted(re_req - set(re_obj.keys())):
+                        errors.append(f"{pctx}.review_exercise missing required field: {k}")
+                    for k in sorted(set(re_obj.keys()) - re_req):
+                        errors.append(f"{pctx}.review_exercise has unexpected property: {k}")
+                    for sk in (
+                        "what_i_came_for",
+                        "what_happened",
+                        "presentation_or_readability_cue",
+                        "what_it_cost_me",
+                        "what_would_change_my_verdict",
+                    ):
+                        if sk in re_obj:
+                            _check_non_empty_str(re_obj[sk], f"{pctx}.review_exercise.{sk}", errors)
+                    ticks = re_obj.get("cited_evidence_ticks")
+                    if (
+                        not isinstance(ticks, list)
+                        or len(ticks) < 1
+                        or not all(isinstance(t, str) and t.strip() for t in ticks)
+                    ):
+                        errors.append(
+                            f"{pctx}.review_exercise.cited_evidence_ticks must be a non-empty array of non-empty strings"
+                        )
+
+                ff = item.get("friction_findings")
+                if not isinstance(ff, list) or len(ff) < 2:
+                    errors.append(f"{pctx}.friction_findings must contain at least 2 concrete findings")
+                else:
+                    for fidx, fobj in enumerate(ff):
+                        fctx = f"{pctx}.friction_findings[{fidx}]"
+                        if not isinstance(fobj, dict):
+                            errors.append(f"{fctx} must be an object")
+                            continue
+                        f_req = {"severity", "category", "description", "evidence_ref"}
+                        for k in sorted(f_req - set(fobj.keys())):
+                            errors.append(f"{fctx} missing required field: {k}")
+                        for k in sorted(set(fobj.keys()) - f_req):
+                            errors.append(f"{fctx} has unexpected property: {k}")
+                        if fobj.get("severity") not in ("high", "medium", "low"):
+                            errors.append(f"{fctx}.severity invalid: {fobj.get('severity')!r}")
+                        for sk in ("category", "description", "evidence_ref"):
+                            if sk in fobj:
+                                _check_non_empty_str(fobj[sk], f"{fctx}.{sk}", errors)
+
+    if "live_probe_summary" in data and data["live_probe_summary"] is not None:
+        lp = data["live_probe_summary"]
+        if not isinstance(lp, dict):
+            errors.append("live_probe_summary must be an object or null")
+        else:
+            lp_req = {"enabled", "calls_used", "max_calls", "findings"}
+            for k in sorted(lp_req - set(lp.keys())):
+                errors.append(f"live_probe_summary missing required field: {k}")
+            for k in sorted(set(lp.keys()) - lp_req):
+                errors.append(f"live_probe_summary has unexpected property: {k}")
+            if "enabled" in lp and not isinstance(lp["enabled"], bool):
+                errors.append("live_probe_summary.enabled must be boolean")
+            cu = lp.get("calls_used")
+            mc = lp.get("max_calls")
+            if isinstance(cu, bool) or not isinstance(cu, int) or cu < 0 or cu > 15:
+                errors.append("live_probe_summary.calls_used must be integer between 0 and 15")
+            if isinstance(mc, bool) or not isinstance(mc, int) or mc < 1 or mc > 15:
+                errors.append("live_probe_summary.max_calls must be integer between 1 and 15")
+            if isinstance(cu, int) and isinstance(mc, int) and cu > mc:
+                errors.append("live_probe_summary.calls_used cannot exceed max_calls")
+            lf = lp.get("findings")
+            if not isinstance(lf, list) or not all(isinstance(x, str) and x.strip() for x in lf):
+                errors.append("live_probe_summary.findings must be an array of non-empty strings")
+
     return errors
 
 
@@ -511,6 +777,8 @@ def validate_payload(data: dict[str, Any], config: dict[str, Any] | None = None)
         return _validate_result_handoff(data, config)
     if kind == "ReviewHandoff":
         return _validate_review_handoff(data, config)
+    if kind == "PlaytestVerdictHandoff":
+        return _validate_playtest_verdict_handoff(data, config)
     return [f"unknown or missing handoff_schema / telemetry_schema_version: {kind!r}"]
 
 

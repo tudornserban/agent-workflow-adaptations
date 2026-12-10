@@ -78,3 +78,42 @@ asset_profile:
   disallowed_licenses: ["CC-BY-NC", "CC-BY-SA", "Engine-Locked-Other"]
   budget_posture: "indie_lean"
   custom_asset_classes: []
+
+playtest:
+  enabled: false
+  aspect1_deterministic:
+    enabled: false
+    command: "ctest --test-dir build --output-on-failure"
+    report_path: "workflow/logs/playtest/aspect1-report.json"
+    seed_count: 100
+    timeout_seconds: 300
+    hard_fail_thresholds:
+      max_invariant_violations: 0
+      max_rollback_desyncs: 0
+      max_crashes: 0
+      max_softlocks: 0
+      min_bot_completion_rate: 0.95
+  aspect2_qualitative:
+    enabled: false
+    pitch_path: null
+    persona_panel:
+      target_niche: ["systems_optimizer", "opening_puzzle_solver", "risk_manager"]
+      adjacent_skeptics: ["colony_storyteller", "character_roleplayer", "presentation_led_visitor"]
+    persona_overrides_path: null
+    scenarios: []
+    digest_token_budget: 5000
+    model_tier: "budget"
+    local_endpoint: "http://127.0.0.1:11434/v1/chat/completions"
+    local_model: null
+    use_context_cache: true
+    use_batch_api: false
+    spend_ceiling_per_run_usd: 0.5
+    spend_ceiling_monthly_usd: 15.0
+    live_probe_max_calls: 15
+    output_dir: "workflow/logs/playtest"
+  fsm_hooks:
+    aspect1_in_verifying: true
+    aspect1_blocks_reviewing: true
+    aspect2_milestone_only: true
+    aspect2_blocks_engineering_loop: false
+    aspect2_trigger_gates: ["milestone_playtest", "designer_gate"]

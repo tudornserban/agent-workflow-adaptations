@@ -1,0 +1,17 @@
+# Game-specific persona overrides and custom archetypes (merged over workflow/playtest/personas/base_archetypes.yaml).
+schema_version: 1
+
+personas:
+  systems_optimizer:
+    add_friction_triggers:
+      - "Tooltip math omits exact cooldown or armor reduction scaling"
+  newcomer_curiosity_tester:
+    display_name: "Newcomer Curiosity Tester"
+    primary_motivation: "Understand the core loop within two encounters without reading an external wiki."
+    session_time_budget: "15 minutes; exits if the first loss feels inexplicable."
+    friction_triggers:
+      - "Unexplained status icons or hidden turn-order rules"
+      - "Cold-open difficulty spike with zero recovery tutorial cue"
+    ownership_expectations: "Expects immediate hover/visual feedback explaining every failure."
+    anti_sycophancy_skepticism: "Treat any unlabelled icon or unprompted fail state as an onboarding blocker."
+    preferred_evidence_signals: ["dead_time_stats", "turning_point_traces", "keyframe_screenshots"]

@@ -80,6 +80,60 @@ DEFAULT_KNOWLEDGE_MEMORY: dict[str, Any] = {
     "episodic_ttl_days": 30,
 }
 
+DEFAULT_PLAYTEST: dict[str, Any] = {
+    "enabled": False,
+    "aspect1_deterministic": {
+        "enabled": False,
+        "command": "",
+        "report_path": "workflow/logs/playtest/aspect1-report.json",
+        "seed_count": 100,
+        "timeout_seconds": 300,
+        "hard_fail_thresholds": {
+            "max_invariant_violations": 0,
+            "max_rollback_desyncs": 0,
+            "max_crashes": 0,
+            "max_softlocks": 0,
+            "min_bot_completion_rate": 0.95,
+        },
+    },
+    "aspect2_qualitative": {
+        "enabled": False,
+        "pitch_path": None,
+        "persona_panel": {
+            "target_niche": ["systems_optimizer", "opening_puzzle_solver", "risk_manager"],
+            "adjacent_skeptics": ["colony_storyteller", "character_roleplayer", "presentation_led_visitor"],
+        },
+        "persona_overrides_path": None,
+        "scenarios": [],
+        "digest_token_budget": 5000,
+        "model_tier": "budget",
+        "local_endpoint": "http://127.0.0.1:11434/v1/chat/completions",
+        "local_model": None,
+        "use_context_cache": True,
+        "use_batch_api": False,
+        "spend_ceiling_per_run_usd": 0.5,
+        "spend_ceiling_monthly_usd": 15.0,
+        "live_probe_max_calls": 15,
+        "output_dir": "workflow/logs/playtest",
+    },
+    "fsm_hooks": {
+        "aspect1_in_verifying": True,
+        "aspect1_blocks_reviewing": True,
+        "aspect2_milestone_only": True,
+        "aspect2_blocks_engineering_loop": False,
+        "aspect2_trigger_gates": ["milestone_playtest", "designer_gate"],
+    },
+}
+
+
+def _deep_merge_dict(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    out = copy.deepcopy(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge_dict(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
 
 def _strip_comment(line: str) -> str:
     in_single = False
@@ -567,6 +621,10 @@ def load_project_config(
             else:
                 asset_cfg[k] = copy.deepcopy(v)
 
+    playtest_cfg = copy.deepcopy(DEFAULT_PLAYTEST)
+    if isinstance(raw_project.get("playtest"), dict):
+        playtest_cfg = _deep_merge_dict(playtest_cfg, raw_project["playtest"])
+
     return {
         "schema_version": int(raw_project.get("schema_version", 2)),
         "project_id": str(raw_project.get("project_id", repo.name.lower())),
@@ -590,6 +648,7 @@ def load_project_config(
         "module_workflow": mod_cfg,
         "preference_memory": pref_cfg,
         "asset_profile": asset_cfg,
+        "playtest": playtest_cfg,
         "upstream_watches": list(raw_project.get("upstream_watches", [])),
         "_meta": {
             "repo_root": str(repo),

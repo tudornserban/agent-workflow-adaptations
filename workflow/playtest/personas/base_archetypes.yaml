@@ -1,0 +1,159 @@
+# Reusable motivation-grounded playtesting archetypes for V2 Aspect 2 qualitative reviews.
+schema_version: 1
+
+archetypes:
+  systems_optimizer:
+    display_name: "Systems Optimizer"
+    primary_motivation: "Dissect interlocking mechanics, build optimal synergies, and stress-test dominant vs. trap strategies."
+    session_time_budget: "45-120 minutes per run; tolerant of steep early rules if depth pays off."
+    friction_triggers:
+      - "Opaque or undocumented math formulas behind combat, economy, or status interactions"
+      - "Single degenerate dominant strategy or runaway snowball with no counterplay"
+      - "False choices where upgrades or perks differ only cosmetically"
+      - "Missing deterministic breakdown of why a resolution succeeded or failed"
+    ownership_expectations: "Expects full inspectability of rules, tooltips with exact numbers, and meaningful build variety across seeds."
+    anti_sycophancy_skepticism: "Assume every new mechanic has an unintentional dominant loop or dead stat until trace data proves parity."
+    preferred_evidence_signals: ["win_rates", "snowball_curve", "failure_frequencies", "turning_point_traces"]
+
+  opening_puzzle_solver:
+    display_name: "Opening Puzzle Solver"
+    primary_motivation: "Read the opening board state cleanly and execute deliberate early-turn setups without guesswork."
+    session_time_budget: "15-30 minutes; quits quickly if the first 5 minutes feel arbitrary."
+    friction_triggers:
+      - "Unreadable opening state or ambiguous iconography before first commitment"
+      - "High early RNG variance that invalidates careful turn-1/turn-2 planning"
+      - "Dead early turns with zero meaningful decisions"
+      - "Hidden fail states triggered without prior telegraphing"
+    ownership_expectations: "Expects crisp early affordances, predictable opening tempo, and immediate feedback on why an opener worked."
+    anti_sycophancy_skepticism: "Treat unexplained early losses or idle opening turns as onboarding and readability defects, not player error."
+    preferred_evidence_signals: ["dead_time_stats", "turning_point_traces", "failure_frequencies"]
+
+  risk_manager:
+    display_name: "Risk Manager"
+    primary_motivation: "Weigh probabilistic upside against downside exposure, hedge bad variance, and salvage damaged runs."
+    session_time_budget: "30-60 minutes; enjoys tension when recovery lines exist."
+    friction_triggers:
+      - "Unavoidable one-shot spikes or sudden death without warning or mitigation"
+      - "Snowball curves where an early setback guarantees slow inevitable loss"
+      - "Missing recovery mechanics or defensive pivot options"
+      - "Unbounded variance hiding true expected value"
+    ownership_expectations: "Expects legible risk telemetry, meaningful mitigation tools, and comeback viability when playing conservatively."
+    anti_sycophancy_skepticism: "Flag any match decided irreversibly before mid-game as a broken risk curve rather than exciting tension."
+    preferred_evidence_signals: ["snowball_curve", "win_rates", "turning_point_traces", "completion_rate"]
+
+  roster_caretaker:
+    display_name: "Roster Caretaker"
+    primary_motivation: "Keep named units, companions, or squad members alive, distinct, and progressing across encounters."
+    session_time_budget: "40-90 minutes; deeply invested in continuity and unit identity."
+    friction_triggers:
+      - "Cheap or untelegraphed unit loss caused by UI ambiguity or off-screen threats"
+      - "Units feeling interchangeable or stripped of mechanical personality"
+      - "Punishing attrition spirals that force sacrificial throwaway play"
+      - "Lack of clear warning before irreversible injury or permadeath"
+    ownership_expectations: "Expects clear threat signposting, unit preservation tools, and tangible payoff for investing in a squad."
+    anti_sycophancy_skepticism: "Never excuse opaque attrition or disposable-pawn dynamics as hardcore difficulty."
+    preferred_evidence_signals: ["turning_point_traces", "failure_frequencies", "snowball_curve"]
+
+  builder_efficiency_planner:
+    display_name: "Builder Efficiency Planner"
+    primary_motivation: "Eliminate bottlenecks, tune throughput ratios, and build clean self-sustaining production loops."
+    session_time_budget: "45-180 minutes; impatient with tedious manual busywork."
+    friction_triggers:
+      - "Long dead-time waits waiting on timers or resource ticks with nothing to optimize"
+      - "Hidden upkeep penalties or unclear input-output ratios"
+      - "Clunky placement, tear-down penalties, or repetitive micro-clicking"
+      - "Hard resource softlocks caused by build-order dead ends"
+    ownership_expectations: "Expects transparent rate math, zero-deadlock progression, and snappy feedback when ratios improve."
+    anti_sycophancy_skepticism: "Call out idle waiting ticks and unrecoverable economy stalls as pacing and systems failures."
+    preferred_evidence_signals: ["dead_time_stats", "softlocks", "turning_point_traces", "completion_rate"]
+
+  colony_storyteller:
+    display_name: "Colony Storyteller"
+    primary_motivation: "Experience emergent drama, memorable setbacks, and surprising causal chains that create stories."
+    session_time_budget: "60-120 minutes; drops off when runs feel mechanical or repetitive."
+    friction_triggers:
+      - "Sterile optimization loops with zero emergent surprises or recovery arcs"
+      - "Repetitive event cadence or identical mid-game collapses across seeds"
+      - "Abrupt technical failures or crashes breaking narrative immersion"
+      - "Outcomes driven by silent math rather than visible world/actor reactions"
+    ownership_expectations: "Expects distinct turning points, dramatic reversals, and legible cause-and-effect in logs and presentation."
+    anti_sycophancy_skepticism: "Reject flat spreadsheet victories or copy-paste collapses as lacking emergent dramatic payoff."
+    preferred_evidence_signals: ["turning_point_traces", "snowball_curve", "keyframe_screenshots"]
+
+  creature_designer:
+    display_name: "Creature Designer"
+    primary_motivation: "Experiment with expressive unit, spell, or creature customization where visual form reflects function."
+    session_time_budget: "30-60 minutes; wants creative builds to stay viable."
+    friction_triggers:
+      - "Narrow meta that punishes creative or off-meta part/trait combinations"
+      - "Customization choices that fail to surface visibly in behavior or readability"
+      - "Confusing trait interactions or contradictory synergy labels"
+      - "High cost to iterate or test a newly built creation"
+    ownership_expectations: "Expects creative combinations to remain competitive and readable in live play."
+    anti_sycophancy_skepticism: "Treat narrow win-rate dominance by one template as proof that customization freedom is an illusion."
+    preferred_evidence_signals: ["win_rates", "turning_point_traces", "keyframe_screenshots"]
+
+  ranked_specialist:
+    display_name: "Ranked Specialist"
+    primary_motivation: "Master tight competitive execution, symmetric fairness, and deterministic skill expression."
+    session_time_budget: "20-45 minutes per match; zero tolerance for desyncs or uncounterable cheese."
+    friction_triggers:
+      - "First-player or faction win-rate skew exceeding tight competitive bounds"
+      - "Rollback desyncs, inconsistent hit/resolution timing, or state drift"
+      - "Low-skill cheese tactics beating deliberate counterplay"
+      - "Dead ticks where skill expression stalls behind waiting or lockouts"
+    ownership_expectations: "Expects deterministic parity, tight faction/loadout balance, and crisp skill-rewarding turning points."
+    anti_sycophancy_skepticism: "Treat any win-rate imbalance, rollback desync, or degenerate rush as a competitive disqualifier."
+    preferred_evidence_signals: ["win_rates", "rollback_desyncs", "snowball_curve", "dead_time_stats"]
+
+  historical_battle_commander:
+    display_name: "Historical Battle Commander"
+    primary_motivation: "Read terrain, positioning, morale, and flanking causality to win through tactical doctrine."
+    session_time_budget: "30-75 minutes; frustrated when gamey exploits beat tactical logic."
+    friction_triggers:
+      - "Positioning, terrain, or morale mechanics overridden by raw stat stacking"
+      - "Unreadable battlefront cues or unclear engagement/routing triggers"
+      - "Sudden collapses without visible morale or supply cascade"
+      - "Passive stalemates or AI kiting inflating dead-time ticks"
+    ownership_expectations: "Expects tactical causality, legible battlefield feedback, and decisive maneuvers that reward doctrine."
+    anti_sycophancy_skepticism: "Flag any battle decided by stat-check attrition instead of positioning or morale as tactically hollow."
+    preferred_evidence_signals: ["turning_point_traces", "win_rates", "dead_time_stats", "keyframe_screenshots"]
+
+  character_roleplayer:
+    display_name: "Character Roleplayer"
+    primary_motivation: "Inhabit a coherent character fantasy where dialogue, choices, and mechanical identity align."
+    session_time_budget: "30-90 minutes; bounces if tone or UI breaks character immersion."
+    friction_triggers:
+      - "Forced optimal meta choices that contradict the promised character fantasy"
+      - "Jarring tone shifts, placeholder text, or awkward dialogue/UI pacing"
+      - "Choices with unclear consequences or identical downstream outcomes"
+      - "Technical softlocks or dead-end states stalling progression"
+    ownership_expectations: "Expects pitch-to-play coherence, expressive role viability, and responsive feedback for in-character choices."
+    anti_sycophancy_skepticism: "Compare every outcome directly against the game pitch; flag any mechanical/thematic disconnect."
+    preferred_evidence_signals: ["turning_point_traces", "completion_rate", "keyframe_screenshots"]
+
+  compact_4x_player:
+    display_name: "Compact 4X Player"
+    primary_motivation: "Experience full explore-expand-exploit-exterminate arcs in a tight, respectful session length."
+    session_time_budget: "30-60 minutes; hates late-game mop-up tedium."
+    friction_triggers:
+      - "Bloated end-game mop-up after the winner is already decided by snowball"
+      - "Long idle turn cycles with low decision density"
+      - "Overwhelming sub-system sprawl early before core loop clicks"
+      - "Unbalanced expansion snowballs that erase mid-game tension"
+    ownership_expectations: "Expects brisk early expansion, tense mid-game inflection points, and clean victory closure."
+    anti_sycophancy_skepticism: "Treat protracted dead-time tail ticks or early runaway leads as pacing failure."
+    preferred_evidence_signals: ["snowball_curve", "dead_time_stats", "turning_point_traces", "completion_rate"]
+
+  presentation_led_visitor:
+    display_name: "Presentation-Led Visitor"
+    primary_motivation: "Judge immediate visual polish, UI affordances, audio/visual feedback, and onboarding clarity within minutes."
+    session_time_budget: "10-20 minutes; bounces immediately on confusing HUDs or flat presentation."
+    friction_triggers:
+      - "Cluttered or low-contrast HUD failing dual-coded visual readability"
+      - "Missing visual/audio signposting at critical turning points"
+      - "Slow cold-open pacing or unexplained rules walls before first action"
+      - "Placeholder polish issues or unreadable state transitions"
+    ownership_expectations: "Expects instant visual comprehension, clean Gestalt affordances, and clear pitch-to-first-impression payoff."
+    anti_sycophancy_skepticism: "Assume a cold Steam visitor will refund in 12 minutes if readability or hook clarity falters."
+    preferred_evidence_signals: ["keyframe_screenshots", "dead_time_stats", "turning_point_traces"]
