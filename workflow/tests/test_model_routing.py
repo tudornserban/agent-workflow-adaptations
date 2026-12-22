@@ -17,6 +17,12 @@ from workflow.routing.eval_probes import (
     run_eval_suite,
     score_probe_response,
 )
+from workflow.routing.local_offload import (
+    discover_ollama_models,
+    effective_local_offload_status,
+    record_local_failure,
+    reset_local_offload,
+)
 from workflow.routing.registry import (
     evaluate_model_qualification,
     get_eval_policy,
@@ -95,6 +101,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 role="implementer",
                 objective="Fix typo in a helper comment",
                 available_models=["Gemini Flash", "Gemini Neon (High)"],
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -110,6 +117,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 objective="Fix typo in a helper comment",
                 available_models=["Gemini Flash", "Gemini Neon (High)"],
                 excluded_models=["Gemini Flash"],
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -121,6 +129,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 origin="grok",
                 role="reviewer",
                 objective="Review memory safety invariant",
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -140,6 +149,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 role="implementer",
                 objective="Implement feature",
                 available_models=["mystery-model-x"],
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -198,6 +208,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 role="implementer",
                 objective="Implement feature",
                 available_models=["claude-sonnet-4-5"],
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -209,6 +220,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 objective="Implement feature",
                 available_models=["claude-sonnet-4-5"],
                 allow_unqualified_fallback=True,
+                allow_local_offload=False,
                 config=cfg,
                 eval_store_path=store,
             )
@@ -367,11 +379,13 @@ class TestModelRoutingAndEvals(unittest.TestCase):
 
             for extra in (
                 ["judge", "--role", "reviewer", "--objective", "Audit cross-cutting FFI safety"],
-                ["select", "--origin", "gemini", "--role", "implementer", "--objective", "Fix typo", "--available-models", "Gemini Flash,Gemini Neon (High)"],
+                ["select", "--origin", "gemini", "--role", "implementer", "--objective", "Fix typo", "--available-models", "Gemini Flash,Gemini Neon (High)", "--no-local-offload"],
                 ["status", "--origin", "gemini"],
                 ["eval", "--models", "gemini-2.5-pro", "--task-types", "coding,review", "--dry-run"],
                 ["eval", "--models", "unlisted:7b", "--provider", "local", "--task-types", "coding", "--dry-run"],
                 ["sync-telemetry"],
+                ["local-fail", "--model", "qwen2.5-coder:14b", "--reason", "test oom", "--kind", "oom"],
+                ["local-reset", "--reason", "test_done"],
             ):
                 proc = subprocess.run(base_cmd + extra, capture_output=True, text=True, check=False)
                 self.assertEqual(proc.returncode, 0, f"cmd={extra} stderr={proc.stderr} stdout={proc.stdout}")
@@ -385,6 +399,160 @@ class TestModelRoutingAndEvals(unittest.TestCase):
             proc_imp = subprocess.run(base_cmd + ["import-benchmarks", str(snap)], capture_output=True, text=True, check=False)
             self.assertEqual(proc_imp.returncode, 0, proc_imp.stderr)
             self.assertTrue(json.loads(proc_imp.stdout)["ok"])
+
+    def test_local_offload_discovery_selection_and_circuit_breaker(self) -> None:
+        cfg = _make_cfg()
+        fake_disc = lambda: {
+            "reachable": True,
+            "base_url": "http://127.0.0.1:11434",
+            "models": ["qwen2.5-coder:14b", "llama3.2:latest"],
+            "embedding_models_skipped": ["nomic-embed-text:latest"],
+            "error": None,
+        }
+
+        # Embedding model filtering in discover_ollama_models
+        class _FakeResp:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self) -> bytes:
+                return json.dumps(
+                    {
+                        "models": [
+                            {"name": "qwen2.5-coder:14b"},
+                            {"name": "nomic-embed-text:latest"},
+                        ]
+                    }
+                ).encode("utf-8")
+
+        with mock.patch("workflow.routing.local_offload.urllib.request.urlopen", return_value=_FakeResp()):
+            d = discover_ollama_models()
+            self.assertTrue(d["reachable"])
+            self.assertEqual(d["models"], ["qwen2.5-coder:14b"])
+            self.assertEqual(d["embedding_models_skipped"], ["nomic-embed-text:latest"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "model-evals.json"
+
+            # 1. Trivial coding picks qualified local qwen2.5-coder:14b ahead of cloud, keeping cloud in fallback_chain
+            res_local = select_model(
+                origin="gemini",
+                role="implementer",
+                objective="Fix typo in helper comment",
+                available_models=["Gemini Flash", "Gemini Neon (High)"],
+                local_discovery_fn=fake_disc,
+                config=cfg,
+                eval_store_path=store,
+            )
+            self.assertTrue(res_local["ok"], res_local)
+            self.assertEqual(res_local["selected_model"], "qwen2.5-coder:14b")
+            self.assertTrue(res_local["local_offload"]["used_local"])
+            self.assertIn("gemini-2.5-flash", res_local["fallback_chain"])
+
+            # 2. Review task and high-difficulty coding task stay on cloud
+            res_rev = select_model(
+                origin="gemini",
+                role="reviewer",
+                objective="Audit cross-cutting FFI safety",
+                available_models=["Gemini Flash", "Gemini Neon (High)"],
+                local_discovery_fn=fake_disc,
+                config=cfg,
+                eval_store_path=store,
+            )
+            self.assertFalse(res_rev["local_offload"]["used_local"])
+            self.assertEqual(res_rev["selected_model"], "gemini-3-pro")
+
+            # 3. Consecutive failures trip breaker on 2nd strike; sticky disabled until reset
+            f1 = record_local_failure(cfg, model_id="qwen2.5-coder:14b", reason="slow", kind="timeout", eval_store_path=store)
+            self.assertTrue(f1["enabled"])
+            self.assertFalse(f1["tripped"])
+            f2 = record_local_failure(cfg, model_id="qwen2.5-coder:14b", reason="slow again", kind="timeout", eval_store_path=store)
+            self.assertFalse(f2["enabled"])
+            self.assertTrue(f2["tripped"])
+
+            res_after_trip = select_model(
+                origin="gemini",
+                role="implementer",
+                objective="Fix typo in helper comment",
+                available_models=["Gemini Flash", "Gemini Neon (High)"],
+                local_discovery_fn=fake_disc,
+                config=cfg,
+                eval_store_path=store,
+            )
+            self.assertFalse(res_after_trip["local_offload"]["used_local"])
+            self.assertTrue(res_after_trip["local_offload"]["tripped"])
+            self.assertEqual(res_after_trip["selected_model"], "gemini-2.5-flash")
+            self.assertTrue(any("local-reset" in w for w in res_after_trip["warnings"]))
+
+            # 4. Manual reset restores local offload
+            reset_local_offload(cfg, eval_store_path=store, reason="fixed")
+            self.assertTrue(effective_local_offload_status(cfg, eval_store_path=store)["effective_enabled"])
+
+            # 5. Env killswitch disables local offload cleanly
+            self.assertFalse(
+                effective_local_offload_status(
+                    cfg,
+                    eval_store_path=store,
+                    env={"AGENT_WORKFLOW_LOCAL_OFFLOAD_ENABLED": "false"},
+                )["effective_enabled"]
+            )
+
+            # 6. Immediate OOM trips in 1 strike
+            f_oom = record_local_failure(cfg, model_id="qwen2.5-coder:14b", reason="Metal OOM", kind="oom", eval_store_path=store)
+            self.assertTrue(f_oom["tripped"])
+            self.assertFalse(f_oom["enabled"])
+
+            # 7. Telemetry degradation auto-trips breaker
+            reset_local_offload(cfg, eval_store_path=store)
+            repo = Path(tmp) / "LocalTelRepo"
+            tel_dir = repo / "specs" / "f1" / "telemetry"
+            tel_dir.mkdir(parents=True)
+            now_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            for i in range(4):
+                (tel_dir / f"l_{i}.json").write_text(
+                    json.dumps(
+                        {
+                            "telemetry_schema_version": 2,
+                            "feature_id": "f1",
+                            "run_id": f"l_{i}",
+                            "role": "implementer",
+                            "state": "IMPLEMENTING",
+                            "status": "fail" if i < 3 else "success",
+                            "started_at": now_str,
+                            "finished_at": now_str,
+                            "duration_seconds": 10,
+                            "task_difficulty": "low",
+                            "recommended_tier": "fast",
+                            "actual_tier": "fast",
+                            "actual_model": "qwen2.5-coder:14b",
+                            "routing_rationale": "local test",
+                            "scope_compliant": True,
+                            "wrong_assumptions_count": 0,
+                            "inputs": [],
+                            "outputs": [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+            sync_res = sync_telemetry_to_eval_store(repo, config=cfg, eval_store_path=store)
+            self.assertTrue(sync_res["local_offload_tripped"])
+            self.assertTrue(effective_local_offload_status(cfg, eval_store_path=store)["tripped"])
+
+            # 8. Probe regression auto-trips breaker when all evaluated allowed_task_types fail
+            reset_local_offload(cfg, eval_store_path=store)
+            probe_res = run_eval_suite(
+                config=cfg,
+                models=["qwen2.5-coder:14b"],
+                adapter="api",
+                task_types=["coding"],
+                eval_store_path=store,
+                invoker=lambda prov, mid, sp, up: "not json",
+            )
+            self.assertTrue(probe_res["local_offload_tripped"])
+            self.assertTrue(effective_local_offload_status(cfg, eval_store_path=store)["tripped"])
 
 
 if __name__ == "__main__":

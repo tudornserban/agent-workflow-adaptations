@@ -4,10 +4,18 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from workflow.orchestrator.state_machine import DEFAULT_TIER_ORDER, compute_recommended_tier
 from workflow.routing.difficulty import infer_task_type, judge_task_difficulty
+from workflow.routing.local_offload import (
+    discover_ollama_models,
+    effective_local_offload_status,
+    get_local_offload_policy,
+    is_task_eligible_for_local_offload,
+    record_local_failure,
+    record_local_success,
+)
 from workflow.routing.registry import (
     evaluate_model_qualification,
     get_eval_policy,
@@ -59,6 +67,8 @@ def select_model(
     debug_retry_count: int = 0,
     wrong_assumptions_total: int = 0,
     allow_unqualified_fallback: bool = False,
+    allow_local_offload: bool = True,
+    local_discovery_fn: Callable[[], dict[str, Any]] | None = None,
     eval_store_path: Path | str | None = None,
     now_utc: datetime | None = None,
 ) -> dict[str, Any]:
@@ -129,7 +139,68 @@ def select_model(
     seen_canonical: set[str] = set()
     warnings: list[str] = []
 
-    for runtime_name in raw_pool:
+    local_policy = get_local_offload_policy(config)
+    local_eligible_task = is_task_eligible_for_local_offload(
+        diff_result["difficulty"],
+        resolved_task_type,
+        local_policy,
+    )
+    local_meta: dict[str, Any] = {
+        "enabled": False,
+        "tripped": False,
+        "eligible_task": local_eligible_task,
+        "used_local": False,
+        "discovered_models": [],
+    }
+    discovered_local_names: list[str] = []
+    if allow_local_offload and norm_origin != "local":
+        lo_status = effective_local_offload_status(config, eval_store_path=eval_store_path)
+        local_meta["enabled"] = bool(lo_status["effective_enabled"])
+        local_meta["tripped"] = bool(lo_status["tripped"])
+        if lo_status["tripped"]:
+            warnings.append(
+                f"local_offload is disabled (circuit breaker tripped: {lo_status['trip_reason']}). "
+                "Inspect and run `workflow/cli.py route local-reset` to re-enable."
+            )
+        elif lo_status["effective_enabled"] and local_eligible_task:
+            disc = (
+                local_discovery_fn()
+                if local_discovery_fn is not None
+                else discover_ollama_models(
+                    str(local_policy.get("ollama_base_url") or "http://127.0.0.1:11434"),
+                    timeout=float(local_policy.get("discovery_timeout_seconds", 1.0)),
+                )
+            )
+            if disc.get("reachable"):
+                record_local_success(config, model_id="ollama", eval_store_path=eval_store_path)
+                discovered_local_names = [str(m).strip() for m in (disc.get("models") or []) if str(m).strip()]
+                local_meta["discovered_models"] = list(discovered_local_names)
+            else:
+                fail_res = record_local_failure(
+                    config,
+                    model_id="ollama",
+                    reason=str(disc.get("error") or "Ollama unreachable"),
+                    kind="unreachable",
+                    eval_store_path=eval_store_path,
+                )
+                if fail_res.get("newly_tripped"):
+                    local_meta["enabled"] = False
+                    local_meta["tripped"] = True
+                    warnings.append(
+                        f"Ollama unreachable; local_offload circuit breaker tripped to enabled=false ({fail_res['trip_reason']}). Falling back to cloud."
+                    )
+                else:
+                    warnings.append(
+                        f"Ollama unreachable ({disc.get('error')}); falling back to cloud "
+                        f"(consecutive_failures={fail_res['consecutive_failures']})."
+                    )
+
+    pool_entries: list[tuple[str, bool]] = [(name, False) for name in raw_pool]
+    for l_name in discovered_local_names:
+        pool_entries.append((l_name, True))
+    prefer_local = bool(local_policy.get("prefer_when_qualified", True))
+
+    for runtime_name, is_local_offload in pool_entries:
         canonical_id, entry = resolve_model_alias(runtime_name, registry)
         if canonical_id.lower() in seen_canonical:
             continue
@@ -146,15 +217,15 @@ def select_model(
         bucket: int | None = None
         if q_status == "qualified" and meets_tier:
             bucket = 0
-        elif q_status == "stale" and meets_tier and allow_stale:
+        elif q_status == "stale" and meets_tier and allow_stale and not is_local_offload:
             bucket = 1
-        elif q_status == "qualified" and not meets_tier:
+        elif q_status == "qualified" and not meets_tier and not is_local_offload:
             bucket = 2
-        elif q_status == "stale" and not meets_tier and allow_stale:
+        elif q_status == "stale" and not meets_tier and allow_stale and not is_local_offload:
             bucket = 3
-        elif q_status == "untested" and allow_untested:
+        elif q_status == "untested" and allow_untested and not is_local_offload:
             bucket = 4
-        elif q_status == "unqualified" and allow_unqualified_fallback:
+        elif q_status == "unqualified" and allow_unqualified_fallback and not is_local_offload:
             bucket = 5
 
         comp = float(qual["composite_score"]) if isinstance(qual["composite_score"], (int, float)) else -1.0
@@ -170,8 +241,12 @@ def select_model(
         else:
             tier_distance = 99
 
+        # Prefer qualified discovered local offload ahead of cloud when enabled and task-eligible.
+        local_priority = 0 if (prefer_local and is_local_offload and bucket == 0) else 1
+
         sort_key = (
             bucket if bucket is not None else 999,
+            local_priority,
             tier_distance,
             -comp,
             -ev_strength,
@@ -183,6 +258,7 @@ def select_model(
                 "model_id": canonical_id,
                 "runtime_name": runtime_name,
                 "capability_tier": model_tier,
+                "is_local_offload": is_local_offload,
                 "meets_required_tier": meets_tier,
                 "qualification_status": q_status,
                 "composite_score": qual["composite_score"],
@@ -233,10 +309,12 @@ def select_model(
             "fallback_chain": [],
             "warnings": warnings,
             "routing_rationale": reason,
+            "local_offload": local_meta,
             "candidates": candidates,
         }
 
     picked = eligible[0]
+    local_meta["used_local"] = bool(picked.get("is_local_offload"))
     if picked["qualification_status"] == "stale":
         warnings.append(
             f"Selected model {picked['model_id']!r} has stale eval evidence "
@@ -286,5 +364,6 @@ def select_model(
         "fallback_chain": fallback_chain,
         "warnings": warnings,
         "routing_rationale": rationale,
+        "local_offload": local_meta,
         "candidates": candidates,
     }

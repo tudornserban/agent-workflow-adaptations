@@ -472,6 +472,46 @@ def run_eval_suite(
         eval_store_path=eval_store_path,
         update_registry=update_registry,
     )
+
+    # Auto-trip local_offload circuit breaker on repeated local probe errors or total failure across allowed tasks.
+    from workflow.routing.local_offload import get_local_offload_policy, record_local_failure
+    from workflow.routing.registry import get_eval_policy
+
+    lo_policy = get_local_offload_policy(config)
+    cb = lo_policy.get("circuit_breaker") or {}
+    trip_after = max(1, int(cb.get("consecutive_failures_trip", 2)))
+    allowed_types = {str(t).strip().lower() for t in (lo_policy.get("allowed_task_types") or [])}
+    min_scores = (get_eval_policy(config).get("min_composite_score_by_task_type") or {})
+    local_offload_tripped = False
+
+    for model_id, provider in target_models:
+        if provider != "local":
+            continue
+        model_errs = [e for e in errors if e.get("model_id") == model_id]
+        if len(model_errs) >= trip_after:
+            res_trip = record_local_failure(
+                config,
+                model_id=model_id,
+                reason=f"{len(model_errs)} probe invocation errors during eval",
+                kind="probe_regression",
+                eval_store_path=eval_store_path,
+            )
+            local_offload_tripped = local_offload_tripped or bool(res_trip.get("tripped"))
+            continue
+        t_map = (results_by_model.get(model_id) or {}).get("tasks") or {}
+        eval_allowed = [tt for tt in allowed_types if tt in t_map]
+        if eval_allowed and all(
+            float(t_map[tt].get("score", 0.0)) < float(min_scores.get(tt, 0.75)) for tt in eval_allowed
+        ):
+            res_trip = record_local_failure(
+                config,
+                model_id=model_id,
+                reason=f"failed all evaluated allowed_task_types={sorted(eval_allowed)}",
+                kind="probe_regression",
+                eval_store_path=eval_store_path,
+            )
+            local_offload_tripped = local_offload_tripped or bool(res_trip.get("tripped"))
+
     return {
         "ok": len(errors) == 0,
         "dry_run": False,
@@ -480,5 +520,6 @@ def run_eval_suite(
         "evaluated_at": now_str,
         "models": results_by_model,
         "errors": errors,
+        "local_offload_tripped": local_offload_tripped,
         "written_paths": written,
     }

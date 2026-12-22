@@ -24,6 +24,7 @@
     "grok-3-mini": { "input_per_1m_usd": 0.30, "output_per_1m_usd": 0.50 },
     "grok-code-fast-1": { "input_per_1m_usd": 0.20, "output_per_1m_usd": 1.50 },
     "grok-4": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
-    "qwen2.5-coder:14b": { "input_per_1m_usd": 0.00, "output_per_1m_usd": 0.00 }
+    "qwen2.5-coder:14b": { "input_per_1m_usd": 0.00, "output_per_1m_usd": 0.00 },
+    "llama3.2:latest": { "input_per_1m_usd": 0.00, "output_per_1m_usd": 0.00 }
   }
 }

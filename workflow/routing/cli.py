@@ -14,6 +14,12 @@ if __package__ in (None, ""):
 from workflow.config_loader import load_project_config
 from workflow.routing.difficulty import infer_task_type, judge_task_difficulty
 from workflow.routing.eval_probes import run_eval_suite
+from workflow.routing.local_offload import (
+    VALID_FAILURE_KINDS,
+    inspect_local_offload,
+    record_local_failure,
+    reset_local_offload,
+)
 from workflow.routing.registry import (
     get_qualification_status,
     import_benchmark_snapshot,
@@ -70,6 +76,7 @@ def main(argv: list[str] | None = None) -> int:
     p_select.add_argument("--debug-retry-count", type=int, default=0)
     p_select.add_argument("--wrong-assumptions-total", type=int, default=0)
     p_select.add_argument("--allow-unqualified-fallback", action="store_true")
+    p_select.add_argument("--no-local-offload", action="store_true", help="Skip local Ollama offload candidates")
 
     p_status = sub.add_parser("status", help="Show model qualification matrix and models due for re-eval")
     p_status.add_argument("--origin", default=None)
@@ -98,6 +105,16 @@ def main(argv: list[str] | None = None) -> int:
     p_imp = sub.add_parser("import-benchmarks", help="Import external benchmark snapshot JSON")
     p_imp.add_argument("snapshot_path", help="Path to benchmark snapshot JSON file")
     p_imp.add_argument("--update-registry", action="store_true")
+
+    sub.add_parser("local-status", help="Inspect local Ollama offload policy, breaker state, and discovered models")
+
+    p_lfail = sub.add_parser("local-fail", help="Record a local-model failure mode (trips breaker when hit)")
+    p_lfail.add_argument("--model", required=True, help="Local model ID that failed")
+    p_lfail.add_argument("--reason", required=True, help="Failure reason description")
+    p_lfail.add_argument("--kind", choices=sorted(VALID_FAILURE_KINDS), default="runtime_error")
+
+    p_lreset = sub.add_parser("local-reset", help="Reset and re-enable local_offload after fixing failure cause")
+    p_lreset.add_argument("--reason", default="manual_reset")
 
     args = parser.parse_args(argv)
     repo = Path(args.repo_root).resolve()
@@ -144,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
                 debug_retry_count=args.debug_retry_count,
                 wrong_assumptions_total=args.wrong_assumptions_total,
                 allow_unqualified_fallback=args.allow_unqualified_fallback,
+                allow_local_offload=not args.no_local_offload,
                 eval_store_path=args.eval_store,
             )
             print(json.dumps(payload, indent=2))
@@ -195,6 +213,27 @@ def main(argv: list[str] | None = None) -> int:
                 eval_store_path=args.eval_store,
                 update_registry=args.update_registry,
             )
+            print(json.dumps(payload, indent=2))
+            return 0
+
+        if args.command == "local-status":
+            payload = inspect_local_offload(cfg, eval_store_path=args.eval_store)
+            print(json.dumps(payload, indent=2))
+            return 0
+
+        if args.command == "local-fail":
+            payload = record_local_failure(
+                cfg,
+                model_id=args.model,
+                reason=args.reason,
+                kind=args.kind,
+                eval_store_path=args.eval_store,
+            )
+            print(json.dumps(payload, indent=2))
+            return 0
+
+        if args.command == "local-reset":
+            payload = reset_local_offload(cfg, eval_store_path=args.eval_store, reason=args.reason)
             print(json.dumps(payload, indent=2))
             return 0
     except Exception as exc:

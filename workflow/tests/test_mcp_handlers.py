@@ -720,10 +720,12 @@ class TestMcpHandlers(unittest.TestCase):
             "kb_promote_draft",
             "kb_promote_mark",
             "kb_mint_scope_token",
-            # 3 model routing & eval tools
+            # 5 model routing, eval & local-offload tools
             "route_select_model",
             "route_eval_status",
             "route_sync_telemetry",
+            "route_local_status",
+            "route_report_local_failure",
         }
         self.assertEqual(registered, expected)
 
@@ -735,6 +737,7 @@ class TestMcpHandlers(unittest.TestCase):
                 origin="antigravity",
                 objective="Audit cross-cutting FFI memory safety invariants",
                 available_models=["Gemini Flash", "Gemini Neon (High)", "claude-sonnet-4-5"],
+                allow_local_offload=False,
                 project_relative="GameSeeds/AlphaGame",
             )
         )
@@ -755,6 +758,29 @@ class TestMcpHandlers(unittest.TestCase):
         # Coordinator can sync telemetry
         allowed = json.loads(h.route_sync_telemetry("coordinator", project_relative="GameSeeds/AlphaGame"))
         self.assertTrue(allowed["ok"], allowed)
+
+        # Local offload status & failure reporting (invalid role rejected; oom trips immediately)
+        lo_status = json.loads(h.route_local_status(project_relative="GameSeeds/AlphaGame"))
+        self.assertTrue(lo_status["ok"])
+        self.assertTrue(lo_status["policy"]["enabled"])
+
+        bad_role = json.loads(
+            h.route_report_local_failure("bogus-role", "qwen2.5-coder:14b", "oom", kind="oom")
+        )
+        self.assertFalse(bad_role["ok"])
+
+        tripped = json.loads(
+            h.route_report_local_failure(
+                "implementer",
+                "qwen2.5-coder:14b",
+                "Metal out of memory",
+                kind="oom",
+                project_relative="GameSeeds/AlphaGame",
+            )
+        )
+        self.assertTrue(tripped["ok"])
+        self.assertTrue(tripped["tripped"])
+        self.assertFalse(tripped["enabled"])
 
     def test_resolve_vector_runtime_does_not_poison_sqlite_vec_after_sqlite_blob_and_reports_lancedb_fallback(
         self,

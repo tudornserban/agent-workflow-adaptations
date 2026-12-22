@@ -56,6 +56,9 @@ python3 workflow/cli.py --repo-root <repo> route status --origin gemini
 python3 workflow/cli.py --repo-root <repo> route sync-telemetry
 python3 workflow/cli.py --repo-root <repo> route import-benchmarks benchmarks.json
 python3 workflow/cli.py --repo-root <repo> route eval --models gemini-2.5-pro --task-types coding,review --dry-run
+python3 workflow/cli.py --repo-root <repo> route eval --models qwen2.5-coder:14b --provider local --adapter api
+python3 workflow/cli.py --repo-root <repo> route local-status
+python3 workflow/cli.py --repo-root <repo> route local-reset
 
 # Build Knowledge Base manifest (skips cleanly if knowledge_index.enabled: false)
 python3 workflow/cli.py --repo-root <repo> kb-index

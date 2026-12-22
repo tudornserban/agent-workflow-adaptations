@@ -35,12 +35,18 @@ Initiating agents across Antigravity, Claude Code, Codex, Cursor, and Grok do no
    - Telemetry demotion: `>= 4` runs with `pass_rate < 0.70` or `wrong_assumption_rate >= 0.20` immediately marks `(model, task_type)` as `unqualified`, overriding optimistic benchmarks.
    - Evidence older than `eval_ttl_days` (default 30) transitions to `stale` and appears in `due_for_reeval`.
 4. **Safe non-executing probes (`workflow/routing/probes/core_probes.json`):**
-   - 12 deterministic probes (2 per `task_type`).
+   - 12 deterministic probes (2 per `task_type`), scored strictly by `passed / total` (keeping `check_pass_rate` diagnostic only) with `<think>...</think>` stripping before JSON extraction.
    - Verified solely via JSON parsing, required/exact/acceptable field checks, list lengths, keyword groups, forbidden substrings, and Python `ast.parse()` function checks — never `eval()` or `exec()`.
-5. **Backwards-compatible schemas:**
+   - Supports `--provider` override (and infers `local` for unlisted `name:tag` Ollama models).
+5. **Default-enabled Ollama local offload & automatic circuit breaker (`workflow/routing/local_offload.py`):**
+   - `local_offload.enabled: true` by default (env killswitch `AGENT_WORKFLOW_LOCAL_OFFLOAD_ENABLED=false`), gated to `max_difficulty: "low"` and `allowed_task_types: ["coordination", "coding", "design"]`.
+   - Fail-open discovery via `GET http://127.0.0.1:11434/api/tags` (skipping embedding-only models); only **qualified** discovered local models meeting `recommended_tier` are preferred over cloud models, with cloud models kept in `fallback_chain`.
+   - Sticky failure-mode circuit breaker stored in `<kb_dir>/model-evals.json:local_offload_state` automatically flips `enabled: false` on: immediate `oom`, `>= 2` consecutive runtime/timeout/invalid-output/unreachable failures, telemetry degradation (`>= 4` runs with `pass_rate < 0.70` or `wrong_assumption_rate >= 0.20`), or probe regression (repeated invocation errors or failing all evaluated `allowed_task_types`).
+   - Explicit recovery via `workflow/cli.py route local-reset`.
+6. **Backwards-compatible schemas:**
    - Optional `task_type`, `selected_model`, `origin` added to `TaskHandoff`.
    - Optional `task_type`, `origin` added to `AgentRunTelemetry`.
    - `evaluate_runs.py` preserves `by_role_tier` and adds `by_model_task`.
-6. **Interfaces:**
-   - CLI: `workflow/cli.py route {judge|select|status|eval|sync-telemetry|import-benchmarks}`
-   - MCP: `route_select_model`, `route_eval_status`, `route_sync_telemetry`
+7. **Interfaces:**
+   - CLI: `workflow/cli.py route {judge|select|status|eval|sync-telemetry|import-benchmarks|local-status|local-fail|local-reset}`
+   - MCP: `route_select_model`, `route_eval_status`, `route_sync_telemetry`, `route_local_status`, `route_report_local_failure`

@@ -124,6 +124,7 @@ origin_pools:
     - grok-code-fast-1
   local:
     - qwen2.5-coder:14b
+    - llama3.2:latest
 
 eval_policy:
   eval_ttl_days: 30
@@ -143,3 +144,19 @@ eval_policy:
     debugging: 0.78
     review: 0.80
     design: 0.75
+
+local_offload:
+  enabled: true
+  ollama_base_url: "http://127.0.0.1:11434"
+  discovery_timeout_seconds: 1.0
+  max_difficulty: "low"
+  allowed_task_types:
+    - coordination
+    - coding
+    - design
+  prefer_when_qualified: true
+  circuit_breaker:
+    consecutive_failures_trip: 2
+    min_telemetry_runs: 4
+    telemetry_fail_pass_rate_below: 0.70
+    telemetry_fail_wrong_assumption_rate_at_least: 0.20
