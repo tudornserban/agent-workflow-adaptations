@@ -69,13 +69,87 @@ def _discover_telemetry_files(repo_root: Path, specs_dir: str = "specs") -> list
     return sorted(found)
 
 
-def _summarize_runs(runs: list[dict[str, Any]], pricing: dict[str, Any], thresholds: dict[str, Any]) -> dict[str, Any]:
+_DEFAULT_ROLE_TO_TASK_TYPE: dict[str, str] = {
+    "coordinator": "coordination",
+    "planner": "planning",
+    "workflow-architect": "planning",
+    "implementer": "coding",
+    "infra": "coding",
+    "reviewer": "review",
+    "designer": "design",
+    "asset-planner": "design",
+    "creative-producer": "design",
+}
+_VALID_TASK_TYPES = frozenset({"coordination", "planning", "coding", "debugging", "review", "design"})
+
+
+def _infer_run_task_type(run: dict[str, Any], role_to_task_type: dict[str, str] | None = None) -> str:
+    explicit = run.get("task_type")
+    if isinstance(explicit, str) and explicit in _VALID_TASK_TYPES:
+        return explicit
+    if str(run.get("state") or "").upper() == "DEBUGGING":
+        return "debugging"
+    role = str(run.get("role") or "")
+    mapping = role_to_task_type or _DEFAULT_ROLE_TO_TASK_TYPE
+    mapped = mapping.get(role)
+    if isinstance(mapped, str) and mapped in _VALID_TASK_TYPES:
+        return mapped
+    return "coding"
+
+
+def _summarize_bucket(
+    items: list[dict[str, Any]],
+    pricing: dict[str, Any],
+    up_min: int,
+    up_pass: float,
+    up_wrong: float,
+    down_min: int,
+    down_pass: float,
+    down_wrong: float,
+    down_scope: float,
+) -> dict[str, Any]:
+    n = len(items)
+    passes = sum(1 for x in items if x.get("status") == "success")
+    scope_ok = sum(1 for x in items if x.get("scope_compliant") is True)
+    wrong_runs = sum(1 for x in items if int(x.get("wrong_assumptions_count", 0)) > 0)
+    pass_rate = passes / n if n else 0.0
+    scope_rate = scope_ok / n if n else 0.0
+    wrong_rate = wrong_runs / n if n else 0.0
+    bucket_cost = round(sum(_estimate_run_cost(x, pricing) for x in items), 6)
+
+    rec = "keep"
+    if n >= up_min and (pass_rate < up_pass or wrong_rate >= up_wrong):
+        rec = "up_tier"
+    elif n >= down_min and pass_rate >= down_pass and wrong_rate <= down_wrong and scope_rate == down_scope:
+        rec = "down_tier"
+
+    return {
+        "runs": n,
+        "pass_rate": round(pass_rate, 4),
+        "scope_compliance_rate": round(scope_rate, 4),
+        "wrong_assumption_rate": round(wrong_rate, 4),
+        "illustrative_estimated_cost_usd": bucket_cost,
+        "recommendation": rec,
+    }
+
+
+def _summarize_runs(
+    runs: list[dict[str, Any]],
+    pricing: dict[str, Any],
+    thresholds: dict[str, Any],
+    role_to_task_type: dict[str, str] | None = None,
+) -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    model_task_buckets: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     total_cost = 0.0
     for r in runs:
         key = f"{r.get('role', 'unknown')}:{r.get('actual_tier', 'unknown')}"
         buckets[key].append(r)
         total_cost += _estimate_run_cost(r, pricing)
+        actual_model = r.get("actual_model")
+        if isinstance(actual_model, str) and actual_model.strip():
+            tt = _infer_run_task_type(r, role_to_task_type=role_to_task_type)
+            model_task_buckets[(actual_model.strip(), tt)].append(r)
 
     up_min = int(thresholds.get("up_tier_min_runs", 4))
     up_pass = float(thresholds.get("up_tier_pass_rate_below", 0.70))
@@ -87,35 +161,31 @@ def _summarize_runs(runs: list[dict[str, Any]], pricing: dict[str, Any], thresho
 
     by_role_tier: dict[str, Any] = {}
     for key, items in sorted(buckets.items()):
-        n = len(items)
-        passes = sum(1 for x in items if x.get("status") == "success")
-        scope_ok = sum(1 for x in items if x.get("scope_compliant") is True)
-        wrong_runs = sum(1 for x in items if int(x.get("wrong_assumptions_count", 0)) > 0)
-        pass_rate = passes / n if n else 0.0
-        scope_rate = scope_ok / n if n else 0.0
-        wrong_rate = wrong_runs / n if n else 0.0
-        bucket_cost = round(sum(_estimate_run_cost(x, pricing) for x in items), 6)
+        by_role_tier[key] = _summarize_bucket(
+            items, pricing, up_min, up_pass, up_wrong, down_min, down_pass, down_wrong, down_scope
+        )
 
-        rec = "keep"
-        if n >= up_min and (pass_rate < up_pass or wrong_rate >= up_wrong):
-            rec = "up_tier"
-        elif n >= down_min and pass_rate >= down_pass and wrong_rate <= down_wrong and scope_rate == down_scope:
-            rec = "down_tier"
-
-        by_role_tier[key] = {
-            "runs": n,
-            "pass_rate": round(pass_rate, 4),
-            "scope_compliance_rate": round(scope_rate, 4),
-            "wrong_assumption_rate": round(wrong_rate, 4),
-            "illustrative_estimated_cost_usd": bucket_cost,
-            "recommendation": rec,
-        }
+    by_model_task: dict[str, Any] = {}
+    for (model_id, task_type), items in sorted(model_task_buckets.items()):
+        entry = _summarize_bucket(
+            items, pricing, up_min, up_pass, up_wrong, down_min, down_pass, down_wrong, down_scope
+        )
+        timestamps = [
+            str(x.get("finished_at") or x.get("started_at") or "")
+            for x in items
+            if str(x.get("finished_at") or x.get("started_at") or "").strip()
+        ]
+        entry["model_id"] = model_id
+        entry["task_type"] = task_type
+        entry["last_run_at"] = max(timestamps) if timestamps else None
+        by_model_task[f"{model_id}:{task_type}"] = entry
 
     return {
         "total_runs": len(runs),
         "illustrative_estimated_cost_usd": round(total_cost, 6),
         "cost_note": "Illustrative estimates only; non-billing.",
         "by_role_tier": by_role_tier,
+        "by_model_task": by_model_task,
     }
 
 
@@ -131,8 +201,10 @@ def evaluate_repo(repo_root: Path, config: dict[str, Any] | None = None) -> dict
             continue
         if isinstance(doc, dict) and doc.get("telemetry_schema_version") == 2:
             runs.append(doc)
-    thresholds = (cfg.get("routing") or {}).get("evaluator_thresholds") or {}
-    summary = _summarize_runs(runs, cfg.get("pricing") or {}, thresholds)
+    routing = cfg.get("routing") or {}
+    thresholds = routing.get("evaluator_thresholds") or {}
+    role_map = routing.get("role_to_task_type") if isinstance(routing.get("role_to_task_type"), dict) else None
+    summary = _summarize_runs(runs, cfg.get("pricing") or {}, thresholds, role_to_task_type=role_map)
     summary["project_id"] = cfg.get("project_id", repo.name.lower())
     summary["repo_root"] = str(repo)
     summary["generated_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -167,8 +239,10 @@ def evaluate_workspace(workspace_root: Path, workflow_root: Path | None = None) 
                 if isinstance(doc, dict) and doc.get("telemetry_schema_version") == 2:
                     all_runs.append(doc)
 
-    thresholds = (base_cfg.get("routing") or {}).get("evaluator_thresholds") or {}
-    agg = _summarize_runs(all_runs, base_cfg.get("pricing") or {}, thresholds)
+    base_routing = base_cfg.get("routing") or {}
+    thresholds = base_routing.get("evaluator_thresholds") or {}
+    role_map = base_routing.get("role_to_task_type") if isinstance(base_routing.get("role_to_task_type"), dict) else None
+    agg = _summarize_runs(all_runs, base_cfg.get("pricing") or {}, thresholds, role_to_task_type=role_map)
     agg["workspace_root"] = str(ws)
     agg["generated_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     agg["repos"] = repo_reports

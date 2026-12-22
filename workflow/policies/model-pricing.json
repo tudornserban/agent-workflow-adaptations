@@ -9,6 +9,21 @@
     "frontier": { "input_per_1m_usd": 15.00, "output_per_1m_usd": 75.00 }
   },
   "models": {
-    "default": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 }
+    "default": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
+    "gemini-2.5-flash-lite": { "input_per_1m_usd": 0.10, "output_per_1m_usd": 0.40 },
+    "gemini-2.5-flash": { "input_per_1m_usd": 0.30, "output_per_1m_usd": 2.50 },
+    "gemini-2.5-pro": { "input_per_1m_usd": 1.25, "output_per_1m_usd": 10.00 },
+    "gemini-3-pro": { "input_per_1m_usd": 2.00, "output_per_1m_usd": 12.00 },
+    "claude-haiku-4-5": { "input_per_1m_usd": 1.00, "output_per_1m_usd": 5.00 },
+    "claude-sonnet-4-5": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
+    "claude-opus-4-5": { "input_per_1m_usd": 15.00, "output_per_1m_usd": 75.00 },
+    "gpt-4.1-mini": { "input_per_1m_usd": 0.40, "output_per_1m_usd": 1.60 },
+    "gpt-4.1": { "input_per_1m_usd": 2.00, "output_per_1m_usd": 8.00 },
+    "gpt-5.3-codex": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
+    "o3": { "input_per_1m_usd": 10.00, "output_per_1m_usd": 40.00 },
+    "grok-3-mini": { "input_per_1m_usd": 0.30, "output_per_1m_usd": 0.50 },
+    "grok-code-fast-1": { "input_per_1m_usd": 0.20, "output_per_1m_usd": 1.50 },
+    "grok-4": { "input_per_1m_usd": 3.00, "output_per_1m_usd": 15.00 },
+    "qwen2.5-coder:14b": { "input_per_1m_usd": 0.00, "output_per_1m_usd": 0.00 }
   }
 }

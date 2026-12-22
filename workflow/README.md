@@ -45,9 +45,17 @@ python3 workflow/cli.py --repo-root <repo> validate handoff.json
 python3 workflow/cli.py --repo-root <repo> playtest verify
 python3 workflow/cli.py --repo-root <repo> playtest critique --milestone M1 --tier budget --dry-run
 
-# Evaluate telemetry (single repo or portfolio)
+# Evaluate telemetry (single repo or portfolio, by role:tier and model:task_type)
 python3 workflow/cli.py --repo-root <repo> eval --write-report
 python3 workflow/cli.py eval --workspace-root /path/to/Separate --write-report
+
+# Difficulty-aware, origin-scoped, eval-qualified model routing
+python3 workflow/cli.py --repo-root <repo> route judge --role reviewer --objective "Audit cross-cutting FFI safety"
+python3 workflow/cli.py --repo-root <repo> route select --origin gemini --role implementer --objective "Fix typo" --available-models "Gemini Flash,Gemini Neon (High),claude-sonnet-4-5"
+python3 workflow/cli.py --repo-root <repo> route status --origin gemini
+python3 workflow/cli.py --repo-root <repo> route sync-telemetry
+python3 workflow/cli.py --repo-root <repo> route import-benchmarks benchmarks.json
+python3 workflow/cli.py --repo-root <repo> route eval --models gemini-2.5-pro --task-types coding,review --dry-run
 
 # Build Knowledge Base manifest (skips cleanly if knowledge_index.enabled: false)
 python3 workflow/cli.py --repo-root <repo> kb-index

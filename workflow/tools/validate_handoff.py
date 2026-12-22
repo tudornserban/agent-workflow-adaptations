@@ -42,6 +42,7 @@ WORKFLOW_STATES = frozenset(
     }
 )
 TASK_DIFFICULTIES = frozenset({"trivial", "low", "medium", "high", "critical"})
+TASK_TYPES = frozenset({"coordination", "planning", "coding", "debugging", "review", "design"})
 MODEL_TIERS = frozenset({"nano", "fast", "balanced", "reasoning", "frontier"})
 CONTEXT_PACKS = frozenset({"minimal", "standard", "deep"})
 ISO8601_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
@@ -171,7 +172,7 @@ def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) 
         "scope",
         "acceptance_criteria",
     }
-    optional = {"prior_feedback_path", "module_id", "cross_cutting"}
+    optional = {"prior_feedback_path", "module_id", "cross_cutting", "task_type", "selected_model", "origin"}
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
     for key in sorted(set(data.keys()) - required - optional):
@@ -209,6 +210,12 @@ def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) 
             errors.append("module_id must be string or null")
     if "cross_cutting" in data and not isinstance(data["cross_cutting"], bool):
         errors.append("cross_cutting must be boolean")
+    if "task_type" in data and data["task_type"] is not None:
+        if not isinstance(data["task_type"], str) or data["task_type"] not in TASK_TYPES:
+            errors.append(f"invalid task_type: {data['task_type']!r}")
+    for opt_str in ("selected_model", "origin"):
+        if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
+            errors.append(f"{opt_str} must be string or null")
 
     scope = data.get("scope")
     if not isinstance(scope, dict):
@@ -444,6 +451,8 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
         "wrong_assumptions",
         "errors",
         "module_id",
+        "task_type",
+        "origin",
     }
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
@@ -503,7 +512,10 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
     if "review_verdict" in data and data["review_verdict"] is not None:
         if data["review_verdict"] not in ("pass", "fail", "conditional"):
             errors.append(f"invalid review_verdict: {data['review_verdict']!r}")
-    for opt_str in ("actual_model", "module_id"):
+    if "task_type" in data and data["task_type"] is not None:
+        if not isinstance(data["task_type"], str) or data["task_type"] not in TASK_TYPES:
+            errors.append(f"invalid task_type: {data['task_type']!r}")
+    for opt_str in ("actual_model", "module_id", "origin"):
         if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
             errors.append(f"{opt_str} must be string or null")
     return errors

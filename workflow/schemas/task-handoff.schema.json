@@ -63,6 +63,14 @@
     },
     "prior_feedback_path": { "type": ["string", "null"] },
     "module_id": { "type": ["string", "null"] },
-    "cross_cutting": { "type": "boolean" }
+    "cross_cutting": { "type": "boolean" },
+    "task_type": {
+      "anyOf": [
+        { "$ref": "common.schema.json#/$defs/task_type" },
+        { "type": "null" }
+      ]
+    },
+    "selected_model": { "type": ["string", "null"] },
+    "origin": { "type": ["string", "null"] }
   }
 }

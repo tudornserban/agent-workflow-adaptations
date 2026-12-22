@@ -720,8 +720,41 @@ class TestMcpHandlers(unittest.TestCase):
             "kb_promote_draft",
             "kb_promote_mark",
             "kb_mint_scope_token",
+            # 3 model routing & eval tools
+            "route_select_model",
+            "route_eval_status",
+            "route_sync_telemetry",
         }
         self.assertEqual(registered, expected)
+
+    def test_route_mcp_tools_and_role_gating(self) -> None:
+        ws, h = self._make_hybrid_portfolio_workspace()
+        sel = json.loads(
+            h.route_select_model(
+                agent_role="reviewer",
+                origin="antigravity",
+                objective="Audit cross-cutting FFI memory safety invariants",
+                available_models=["Gemini Flash", "Gemini Neon (High)", "claude-sonnet-4-5"],
+                project_relative="GameSeeds/AlphaGame",
+            )
+        )
+        self.assertTrue(sel["ok"], sel)
+        self.assertEqual(sel["origin"], "gemini")
+        self.assertEqual(sel["task_type"], "review")
+        self.assertIn(sel["selected_model"], {"gemini-2.5-pro", "gemini-3-pro", "claude-sonnet-4-5"})
+
+        status = json.loads(h.route_eval_status(origin="gemini", task_type="review"))
+        self.assertTrue(status["ok"])
+        self.assertIn("gemini-3-pro", status["models"])
+
+        # Role gating: implementer cannot sync telemetry into eval store
+        denied = json.loads(h.route_sync_telemetry("implementer", project_relative="GameSeeds/AlphaGame"))
+        self.assertFalse(denied["ok"])
+        self.assertIn("not allowed", denied["error"])
+
+        # Coordinator can sync telemetry
+        allowed = json.loads(h.route_sync_telemetry("coordinator", project_relative="GameSeeds/AlphaGame"))
+        self.assertTrue(allowed["ok"], allowed)
 
     def test_resolve_vector_runtime_does_not_poison_sqlite_vec_after_sqlite_blob_and_reports_lancedb_fallback(
         self,

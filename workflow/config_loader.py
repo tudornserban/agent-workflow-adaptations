@@ -510,6 +510,8 @@ def load_project_config(
     model_routing = _load_yaml_or_json(wf_root / "workflow" / "policies" / "model-routing.yaml")
     pricing_path = wf_root / "workflow" / "policies" / "model-pricing.json"
     model_pricing = json.loads(pricing_path.read_text(encoding="utf-8")) if pricing_path.is_file() else {}
+    registry_path = wf_root / "workflow" / "policies" / "model-registry.json"
+    model_registry = json.loads(registry_path.read_text(encoding="utf-8")) if registry_path.is_file() else {}
 
     project_file = _find_project_config_file(repo)
     raw_project: dict[str, Any] = _load_yaml_or_json(project_file) if project_file else {}
@@ -643,6 +645,7 @@ def load_project_config(
         "roles": roles,
         "routing": model_routing,
         "pricing": model_pricing,
+        "model_registry": model_registry,
         "knowledge_index": kb_cfg,
         "knowledge_memory": km_cfg,
         "module_workflow": mod_cfg,

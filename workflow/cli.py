@@ -12,6 +12,7 @@ if __package__ in (None, ""):
 
 from workflow.orchestrator import state_machine
 from workflow.playtest import cli as playtest_cli
+from workflow.routing import cli as routing_cli
 from workflow.tools import (
     build_knowledge_index,
     check_project,
@@ -32,6 +33,7 @@ SUBCOMMANDS = {
     "divergence": check_upstream_divergence.main,
     "check-project": check_project.main,
     "playtest": playtest_cli.main,
+    "route": routing_cli.main,
 }
 
 

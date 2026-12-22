@@ -11,14 +11,26 @@ from workflow.tools.evaluate_runs import evaluate_repo, evaluate_workspace
 WORKFLOW_ROOT = Path(__file__).resolve().parents[2]
 
 
-def _write_run(path: Path, role: str, tier: str, status: str, wrong: int = 0, scope_ok: bool = True, in_tok: int | None = None, out_tok: int | None = None) -> None:
+def _write_run(
+    path: Path,
+    role: str,
+    tier: str,
+    status: str,
+    wrong: int = 0,
+    scope_ok: bool = True,
+    in_tok: int | None = None,
+    out_tok: int | None = None,
+    actual_model: str | None = None,
+    task_type: str | None = None,
+    state: str = "IMPLEMENTING",
+) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     doc = {
         "telemetry_schema_version": 2,
         "feature_id": "f1",
         "run_id": path.stem,
         "role": role,
-        "state": "IMPLEMENTING",
+        "state": state,
         "status": status,
         "started_at": "2026-11-26T10:00:00Z",
         "finished_at": "2026-11-26T10:01:00Z",
@@ -36,6 +48,10 @@ def _write_run(path: Path, role: str, tier: str, status: str, wrong: int = 0, sc
         doc["estimated_input_tokens"] = in_tok
     if out_tok is not None:
         doc["estimated_output_tokens"] = out_tok
+    if actual_model is not None:
+        doc["actual_model"] = actual_model
+    if task_type is not None:
+        doc["task_type"] = task_type
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 
@@ -81,6 +97,52 @@ class TestEvaluateRuns(unittest.TestCase):
             summary = evaluate_workspace(ws, workflow_root=WORKFLOW_ROOT)
             self.assertEqual(summary["total_runs"], 2)
             self.assertEqual(len(summary["repos"]), 2)
+
+    def test_by_model_task_aggregation_and_inference(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "ModelEvalGame"
+            (repo / "workflow").mkdir(parents=True)
+            (repo / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: meg\nproject_name: MEG\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            tel_dir = repo / "specs" / "f1" / "telemetry"
+            for i in range(4):
+                _write_run(
+                    tel_dir / f"code_{i}.json",
+                    "implementer",
+                    "fast",
+                    "success" if i < 2 else "fail",
+                    actual_model="gemini-2.5-flash",
+                )
+            _write_run(
+                tel_dir / "dbg_0.json",
+                "implementer",
+                "balanced",
+                "success",
+                actual_model="claude-sonnet-4-5",
+                state="DEBUGGING",
+            )
+            _write_run(
+                tel_dir / "rev_0.json",
+                "reviewer",
+                "reasoning",
+                "success",
+                actual_model="gpt-5.3-codex",
+                task_type="review",
+            )
+
+            cfg = load_project_config(repo, workflow_root=WORKFLOW_ROOT)
+            report = evaluate_repo(repo, config=cfg)
+            bmt = report["by_model_task"]
+            self.assertIn("gemini-2.5-flash:coding", bmt)
+            self.assertEqual(bmt["gemini-2.5-flash:coding"]["runs"], 4)
+            self.assertEqual(bmt["gemini-2.5-flash:coding"]["recommendation"], "up_tier")
+            self.assertEqual(bmt["gemini-2.5-flash:coding"]["model_id"], "gemini-2.5-flash")
+            self.assertEqual(bmt["gemini-2.5-flash:coding"]["task_type"], "coding")
+            self.assertIn("claude-sonnet-4-5:debugging", bmt)
+            self.assertIn("gpt-5.3-codex:review", bmt)
+            self.assertEqual(bmt["gpt-5.3-codex:review"]["last_run_at"], "2026-11-26T10:01:00Z")
 
 
 if __name__ == "__main__":

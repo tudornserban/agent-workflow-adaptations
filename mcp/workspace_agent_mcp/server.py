@@ -46,6 +46,8 @@ from workflow.knowledge.vector_backend import (
     VectorBackend,
 )
 from workflow.orchestrator import state_machine
+from workflow.routing.registry import get_qualification_status, sync_telemetry_to_eval_store
+from workflow.routing.router import select_model
 from workflow.tools import build_knowledge_index, evaluate_runs, validate_handoff
 
 _AUDIT_ROLES = frozenset({"coordinator", "designer", "asset-planner", "workflow-architect", "reviewer"})
@@ -57,6 +59,7 @@ _KB_PROMOTE_MARK_ROLES = frozenset(
     {"coordinator", "designer", "planner", "asset-planner", "infra", "workflow-architect"}
 )
 _SCOPE_TOKEN_ROLES = frozenset({"coordinator"})
+_ROUTE_SYNC_ROLES = frozenset({"coordinator", "workflow-architect", "planner"})
 _DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
 
 
@@ -1261,6 +1264,97 @@ class WorkspaceAgentHandlers:
         except (ValueError, PermissionError) as exc:
             return json.dumps({"ok": False, "error": str(exc)})
 
+    def route_select_model(
+        self,
+        agent_role: str,
+        origin: str,
+        objective: str,
+        available_models: list[str] | None = None,
+        excluded_models: list[str] | None = None,
+        task_type: str = "",
+        difficulty: str = "",
+        state: str = "",
+        files_count: int = 0,
+        module_count: int = 0,
+        cross_cutting: bool = False,
+        high_confirmation_zone: bool = False,
+        acceptance_criteria_count: int = 0,
+        review_fail_count: int = 0,
+        debug_retry_count: int = 0,
+        wrong_assumptions_total: int = 0,
+        allow_unqualified_fallback: bool = False,
+        project_relative: str = "",
+    ) -> str:
+        try:
+            _, cfg, _ = self._resolve_project_and_config(project_relative)
+            eval_store = self.kb_dir / "model-evals.json"
+            res = select_model(
+                origin=origin,
+                role=agent_role,
+                objective=objective,
+                config=cfg,
+                available_models=available_models,
+                excluded_models=excluded_models,
+                task_type=(task_type.strip() or None),
+                difficulty=(difficulty.strip() or None),
+                state=state,
+                files_count=files_count,
+                module_count=module_count,
+                cross_cutting=cross_cutting,
+                high_confirmation_zone=high_confirmation_zone,
+                acceptance_criteria_count=acceptance_criteria_count,
+                review_fail_count=review_fail_count,
+                debug_retry_count=debug_retry_count,
+                wrong_assumptions_total=wrong_assumptions_total,
+                allow_unqualified_fallback=allow_unqualified_fallback,
+                eval_store_path=eval_store,
+            )
+            return json.dumps(res, indent=2)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def route_eval_status(
+        self,
+        origin: str = "",
+        task_type: str = "",
+        project_relative: str = "",
+    ) -> str:
+        try:
+            _, cfg, _ = self._resolve_project_and_config(project_relative)
+            eval_store = self.kb_dir / "model-evals.json"
+            res = get_qualification_status(
+                cfg,
+                origin=(origin.strip() or None),
+                task_type=(task_type.strip() or None),
+                eval_store_path=eval_store,
+            )
+            return json.dumps(res, indent=2)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def route_sync_telemetry(
+        self,
+        agent_role: str,
+        workspace_wide: bool = False,
+        project_relative: str = "",
+    ) -> str:
+        if agent_role not in _ROUTE_SYNC_ROLES:
+            return json.dumps({"ok": False, "error": f"role not allowed for route_sync_telemetry: {agent_role}"})
+        try:
+            repo, cfg, _ = self._resolve_project_and_config(project_relative)
+            target_repo = repo or self.workflow_root
+            eval_store = self.kb_dir / "model-evals.json"
+            res = sync_telemetry_to_eval_store(
+                target_repo,
+                config=cfg,
+                workspace_root=(self.workspace_root if workspace_wide else None),
+                eval_store_path=eval_store,
+                update_registry=False,
+            )
+            return json.dumps(res, indent=2)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
 
 def create_mcp_server() -> Any:
     try:
@@ -1303,6 +1397,11 @@ def create_mcp_server() -> Any:
     server.tool()(handlers.kb_promote_draft)
     server.tool()(handlers.kb_promote_mark)
     server.tool()(handlers.kb_mint_scope_token)
+
+    # Model Routing & Periodic Eval Tools (3)
+    server.tool()(handlers.route_select_model)
+    server.tool()(handlers.route_eval_status)
+    server.tool()(handlers.route_sync_telemetry)
     return server
 
 

@@ -10,7 +10,7 @@ Maintain `AgentWorkflowAdaptations` (the canonical V2 workflow engine, schemas, 
 1. **Zero-Dependency Kernel Integrity:** Keep all scripts and tests under `workflow/` strictly Python 3.10+ stdlib only, cross-platform, and 100% green (`python3 -m unittest discover -s workflow/tests -v`).
 2. **Single Source of Truth:** Ensure `workflow/schemas/`, `workflow/policies/`, `workflow/agents/`, `skills/`, `mcp/workspace_agent_mcp/`, and docs agree on every enum, invariant, and CLI subcommand.
 3. **Consumer Alignment:** Audit consumer repos with `workflow/cli.py check-project` and `eval --workspace-root`; fold generic improvements back into `AgentWorkflowAdaptations` instead of forking per-repo copies.
-4. **Routing & Telemetry Evolution:** Review portfolio `evaluate_runs.py` reports to tune `model-routing.yaml` and skill triggers based on evidence.
+4. **Routing & Telemetry Evolution:** Review portfolio `evaluate_runs.py` reports (`by_role_tier` and `by_model_task`), sync telemetry via `workflow/cli.py route sync-telemetry`, inspect stale/demoted models with `route status`, and run periodic probe suites (`route eval`) or benchmark imports to tune `model-routing.yaml` and `model-registry.json`.
 
 ## Write Boundaries
 - Allowed: `AGENTS.md`, `workflow/`, `docs/migrations/`, `docs/adr/`, `skills/`, `mcp/`.
