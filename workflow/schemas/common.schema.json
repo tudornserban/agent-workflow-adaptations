@@ -34,6 +34,10 @@
       "type": "string",
       "enum": ["trivial", "low", "medium", "high", "critical"]
     },
+    "task_type": {
+      "type": "string",
+      "enum": ["coordination", "planning", "coding", "debugging", "review", "design"]
+    },
     "model_tier": {
       "type": "string",
       "enum": ["nano", "fast", "balanced", "reasoning", "frontier"]

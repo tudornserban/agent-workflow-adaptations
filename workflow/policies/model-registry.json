@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-22T00:00:00Z",
+  "note": "Canonical baseline model registry with seeded benchmark scores per task type. Runtime telemetry and active probe results live in the local eval store overlay unless --update-registry is specified.",
+  "models": {
+    "gemini-2.5-flash-lite": {
+      "model_id": "gemini-2.5-flash-lite",
+      "provider": "gemini",
+      "capability_tier": "nano",
+      "aliases": ["flash_lite", "gemini-flash-lite"],
+      "origin_families": ["gemini"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.74, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.62, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.64, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.60, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.58, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.65, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gemini-2.5-flash": {
+      "model_id": "gemini-2.5-flash",
+      "provider": "gemini",
+      "capability_tier": "fast",
+      "aliases": ["flash", "gemini-flash", "Gemini Flash"],
+      "origin_families": ["gemini", "cursor"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.85, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.78, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.80, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.74, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.80, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gemini-2.5-pro": {
+      "model_id": "gemini-2.5-pro",
+      "provider": "gemini",
+      "capability_tier": "reasoning",
+      "aliases": ["pro", "gemini-pro", "Gemini Carbon (High)"],
+      "origin_families": ["gemini"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.90, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.89, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.87, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.86, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gemini-3-pro": {
+      "model_id": "gemini-3-pro",
+      "provider": "gemini",
+      "capability_tier": "frontier",
+      "aliases": ["Gemini Neon (High)", "Gemini Neon (XHigh)"],
+      "origin_families": ["gemini"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.93, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.91, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.90, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "claude-haiku-4-5": {
+      "model_id": "claude-haiku-4-5",
+      "provider": "anthropic",
+      "capability_tier": "fast",
+      "aliases": ["haiku", "claude-haiku"],
+      "origin_families": ["claude"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.84, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.77, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.79, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.75, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.74, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.79, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "claude-sonnet-4-5": {
+      "model_id": "claude-sonnet-4-5",
+      "provider": "anthropic",
+      "capability_tier": "balanced",
+      "aliases": ["sonnet", "claude-sonnet"],
+      "origin_families": ["claude", "gemini", "cursor"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.89, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.90, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.89, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "claude-opus-4-5": {
+      "model_id": "claude-opus-4-5",
+      "provider": "anthropic",
+      "capability_tier": "frontier",
+      "aliases": ["opus", "claude-opus"],
+      "origin_families": ["claude", "cursor"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.94, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.93, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.93, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.94, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gpt-4.1-mini": {
+      "model_id": "gpt-4.1-mini",
+      "provider": "openai",
+      "capability_tier": "fast",
+      "aliases": ["gpt-mini"],
+      "origin_families": ["gpt"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.83, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.78, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.74, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.73, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.77, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gpt-4.1": {
+      "model_id": "gpt-4.1",
+      "provider": "openai",
+      "capability_tier": "balanced",
+      "aliases": ["gpt"],
+      "origin_families": ["gpt"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.87, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.85, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.86, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.84, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.85, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.84, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "gpt-5.3-codex": {
+      "model_id": "gpt-5.3-codex",
+      "provider": "openai",
+      "capability_tier": "reasoning",
+      "aliases": ["codex", "gpt-codex"],
+      "origin_families": ["gpt", "gemini", "cursor"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.89, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.89, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.91, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.90, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.83, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "o3": {
+      "model_id": "o3",
+      "provider": "openai",
+      "capability_tier": "frontier",
+      "aliases": ["openai-o3"],
+      "origin_families": ["gpt"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.90, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.93, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.91, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.93, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.92, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.86, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "grok-3-mini": {
+      "model_id": "grok-3-mini",
+      "provider": "xai",
+      "capability_tier": "fast",
+      "aliases": ["grok-mini"],
+      "origin_families": ["grok"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.80, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.74, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.73, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.72, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.75, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "grok-code-fast-1": {
+      "model_id": "grok-code-fast-1",
+      "provider": "xai",
+      "capability_tier": "balanced",
+      "aliases": ["grok-code"],
+      "origin_families": ["grok", "cursor"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.83, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.80, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.85, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.82, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.81, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.78, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "grok-4": {
+      "model_id": "grok-4",
+      "provider": "xai",
+      "capability_tier": "reasoning",
+      "aliases": ["grok", "grok-frontier"],
+      "origin_families": ["grok"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.88, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.87, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.87, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.86, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.84, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    },
+    "qwen2.5-coder:14b": {
+      "model_id": "qwen2.5-coder:14b",
+      "provider": "local",
+      "capability_tier": "nano",
+      "aliases": ["local-coder"],
+      "origin_families": ["local"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": { "benchmark": { "score": 0.72, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "planning": { "benchmark": { "score": 0.65, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "coding": { "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "debugging": { "benchmark": { "score": 0.68, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "review": { "benchmark": { "score": 0.64, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
+        "design": { "benchmark": { "score": 0.62, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+      }
+    }
+  }
+}

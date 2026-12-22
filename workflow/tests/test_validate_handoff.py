@@ -302,6 +302,47 @@ flags:
         self.assertEqual(cfg["roles"]["asset-planner"]["default_tier"], "balanced")
         self.assertEqual(cfg["routing"]["role_minimum_tier"]["asset-planner"], "balanced")
 
+    def test_optional_routing_fields_on_handoff_and_telemetry(self) -> None:
+        cfg = load_project_config(WORKFLOW_ROOT, workflow_root=WORKFLOW_ROOT)
+        task = _make_task_handoff(
+            task_type="coding",
+            selected_model="gemini-2.5-flash",
+            origin="gemini",
+        )
+        self.assertEqual(validate_payload(task, cfg), [])
+
+        bad_task = _make_task_handoff(task_type="invalid_type")
+        self.assertTrue(any("task_type" in e for e in validate_payload(bad_task, cfg)))
+
+        tel = {
+            "telemetry_schema_version": 2,
+            "feature_id": "feat-1",
+            "run_id": "run-1",
+            "role": "implementer",
+            "state": "IMPLEMENTING",
+            "status": "success",
+            "started_at": "2026-12-22T10:00:00Z",
+            "finished_at": "2026-12-22T10:01:00Z",
+            "duration_seconds": 60,
+            "task_difficulty": "low",
+            "recommended_tier": "fast",
+            "actual_tier": "fast",
+            "routing_rationale": "ok",
+            "scope_compliant": True,
+            "wrong_assumptions_count": 0,
+            "inputs": [],
+            "outputs": [],
+            "actual_model": "gemini-2.5-flash",
+            "task_type": "coding",
+            "origin": "gemini",
+        }
+        self.assertEqual(validate_payload(tel, cfg), [])
+
+        bad_tel = dict(tel, task_type="bogus", origin=123)
+        errs = validate_payload(bad_tel, cfg)
+        self.assertTrue(any("task_type" in e for e in errs))
+        self.assertTrue(any("origin" in e for e in errs))
+
 
 if __name__ == "__main__":
     unittest.main()

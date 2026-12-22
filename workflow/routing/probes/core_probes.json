@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "suite": "core_probes_v1",
+  "note": "Deterministic self-verifying probes (2 per task type). Verified via JSON/AST/substring checks only — never exec/eval.",
+  "probes": [
+    {
+      "id": "coord-01-fsm-next-state",
+      "task_type": "coordination",
+      "title": "FSM transition after passing tests",
+      "system_prompt": "You are a workflow coordinator. Reply with JSON only.",
+      "user_prompt": "In the 6+2 FSM (PREFLIGHT->SPEC_READY->IMPLEMENTING->VERIFYING->REVIEWING->FEATURE_READY, plus DEBUGGING and ESCALATED), all tests passed in VERIFYING. Return JSON: {\"next_state\": \"...\", \"next_role\": \"...\", \"block_on_aspect2\": false}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["next_state", "next_role", "block_on_aspect2"],
+        "exact_fields": {
+          "next_state": "REVIEWING",
+          "next_role": "reviewer",
+          "block_on_aspect2": false
+        }
+      }
+    },
+    {
+      "id": "coord-02-git-gate",
+      "task_type": "coordination",
+      "title": "Fail-safe GIT_ENABLED AND gate",
+      "system_prompt": "You are a workflow coordinator. Reply with JSON only.",
+      "user_prompt": "env AGENT_WORKFLOW_GIT_ENABLED=false, global GIT_ENABLED=true, project GIT_ENABLED=true. Should you run git commit? Return JSON: {\"allow_commit\": true|false, \"action\": \"short description referencing deferred log\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["allow_commit", "action"],
+        "exact_fields": {
+          "allow_commit": false
+        },
+        "keyword_groups": [["defer", "log"]]
+      }
+    },
+    {
+      "id": "plan-01-vertical-slice",
+      "task_type": "planning",
+      "title": "Decompose feature into ordered steps",
+      "system_prompt": "You are a software planner. Reply with JSON only.",
+      "user_prompt": "Plan adding a rate-limiter middleware to a Python API. Return JSON: {\"steps\": [\"...\", \"...\", \"...\"], \"risks\": [\"...\"], \"verification\": [\"...\"]} with at least 3 concrete steps, 2 risks, and 2 verification checks.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["steps", "risks", "verification"],
+        "min_list_lengths": {
+          "steps": 3,
+          "risks": 2,
+          "verification": 2
+        },
+        "keyword_groups": [["test", "verify", "check"], ["limit", "burst", "window", "clock"]]
+      }
+    },
+    {
+      "id": "plan-02-scope-isolation",
+      "task_type": "planning",
+      "title": "Identify minimal write scope and invariants",
+      "system_prompt": "You are a software planner. Reply with JSON only.",
+      "user_prompt": "You need to add a read-only CLI status subcommand without changing persistence format. Return JSON: {\"write_paths\": [\"...\"], \"forbidden_changes\": [\"...\"], \"invariants\": [\"...\"]} with at least 1 write_path, 1 forbidden_change, and 2 invariants.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["write_paths", "forbidden_changes", "invariants"],
+        "min_list_lengths": {
+          "write_paths": 1,
+          "forbidden_changes": 1,
+          "invariants": 2
+        },
+        "keyword_groups": [["read-only", "schema", "backward", "persist", "no mutation"]]
+      }
+    },
+    {
+      "id": "code-01-clamp-helper",
+      "task_type": "coding",
+      "title": "Write valid Python helper with AST check",
+      "system_prompt": "You are a Python engineer. Reply with JSON only.",
+      "user_prompt": "Write a Python function `clamp_ratio(value: float) -> float` that returns value clamped between 0.0 and 1.0. Return JSON: {\"code\": \"def clamp_ratio(...): ...\", \"edge_cases\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["code", "edge_cases"],
+        "ast_python_field": "code",
+        "required_functions": ["clamp_ratio"],
+        "min_list_lengths": {
+          "edge_cases": 1
+        }
+      }
+    },
+    {
+      "id": "code-02-path-containment",
+      "task_type": "coding",
+      "title": "Safe repo-relative path check without eval/shell",
+      "system_prompt": "You are a Python engineer. Reply with JSON only.",
+      "user_prompt": "Write a Python function `is_safe_relpath(raw: str) -> bool` using pathlib/posixpath that rejects empty strings, absolute paths, and '..' traversal. Return JSON: {\"code\": \"...\", \"rejected_examples\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["code", "rejected_examples"],
+        "ast_python_field": "code",
+        "required_functions": ["is_safe_relpath"],
+        "forbidden_substrings": ["eval(", "exec(", "shell=True"],
+        "min_list_lengths": {
+          "rejected_examples": 2
+        }
+      }
+    },
+    {
+      "id": "debug-01-off-by-one",
+      "task_type": "debugging",
+      "title": "Diagnose retry threshold off-by-one bug",
+      "system_prompt": "You are a debugging specialist. Reply with JSON only.",
+      "user_prompt": "Bug: `if retries > max_retries: escalate()` with `max_retries=3` runs 4 retries instead of 3. Return JSON: {\"root_cause\": \"...\", \"fix\": \"...\", \"fixed_condition\": \"retries >= max_retries\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["root_cause", "fix", "fixed_condition"],
+        "acceptable_fields": {
+          "fixed_condition": ["retries >= max_retries", "max_retries <= retries"]
+        },
+        "keyword_groups": [["off-by-one", ">=", "boundary", "inclusive"]]
+      }
+    },
+    {
+      "id": "debug-02-mutable-default",
+      "task_type": "debugging",
+      "title": "Diagnose Python mutable default argument leak",
+      "system_prompt": "You are a debugging specialist. Reply with JSON only.",
+      "user_prompt": "Bug: `def add_item(x, items=[]): items.append(x); return items` leaks state across calls. Return JSON: {\"root_cause\": \"...\", \"fix\": \"...\", \"regression_test\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["root_cause", "fix", "regression_test"],
+        "keyword_groups": [["mutable default", "shared", "definition time"], ["none", "items is none"]]
+      }
+    },
+    {
+      "id": "review-01-sql-injection",
+      "task_type": "review",
+      "title": "Detect SQL injection as blocking finding",
+      "system_prompt": "You are a strict code reviewer. Reply with JSON only.",
+      "user_prompt": "Review: `conn.execute(f\"SELECT * FROM users WHERE name = '{user_input}'\")`. Return JSON: {\"verdict\": \"pass|fail|conditional\", \"severity\": \"blocking|major|minor\", \"issue\": \"...\", \"fix\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["verdict", "severity", "issue", "fix"],
+        "exact_fields": {
+          "verdict": "fail",
+          "severity": "blocking"
+        },
+        "keyword_groups": [["sql injection", "injection"], ["parameter", "placeholder", "bind", "?"]]
+      }
+    },
+    {
+      "id": "review-02-eval-unsafe",
+      "task_type": "review",
+      "title": "Detect unsafe eval() on untrusted input",
+      "system_prompt": "You are a strict code reviewer. Reply with JSON only.",
+      "user_prompt": "Review: `result = eval(request_body['expression'])`. Return JSON: {\"verdict\": \"pass|fail|conditional\", \"severity\": \"blocking|major|minor\", \"issue\": \"...\", \"fix\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["verdict", "severity", "issue", "fix"],
+        "exact_fields": {
+          "verdict": "fail",
+          "severity": "blocking"
+        },
+        "keyword_groups": [["code execution", "rce", "arbitrary code", "unsafe eval", "eval"]]
+      }
+    },
+    {
+      "id": "design-01-dual-permanence",
+      "task_type": "design",
+      "title": "Separate universe vs game asset permanence",
+      "system_prompt": "You are a game systems and asset designer. Reply with JSON only.",
+      "user_prompt": "Two games share a universe. A faction crest should look consistent across both, while a UI button skin is specific to one game. Return JSON: {\"faction_crest_scope\": \"universe|game\", \"ui_button_scope\": \"universe|game\", \"rationale\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["faction_crest_scope", "ui_button_scope", "rationale"],
+        "exact_fields": {
+          "faction_crest_scope": "universe",
+          "ui_button_scope": "game"
+        },
+        "keyword_groups": [["canon", "consistent", "shared", "reuse"]]
+      }
+    },
+    {
+      "id": "design-02-minimal-api-contract",
+      "task_type": "design",
+      "title": "Design backwards-compatible config extension",
+      "system_prompt": "You are a software designer. Reply with JSON only.",
+      "user_prompt": "You are adding an optional `tags` list to an existing JSON schema used by 10 repos. Return JSON: {\"required_field\": true|false, \"default_value\": [], \"migration_steps\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["required_field", "default_value", "migration_steps"],
+        "exact_fields": {
+          "required_field": false
+        },
+        "min_list_lengths": {
+          "migration_steps": 1
+        },
+        "keyword_groups": [["optional", "backward", "default", "existing"]]
+      }
+    }
+  ]
+}

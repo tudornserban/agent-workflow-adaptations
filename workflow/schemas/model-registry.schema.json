@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/model-registry.schema.json",
+  "title": "Model Registry and Eval Evidence v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "updated_at", "models"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "updated_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" },
+    "note": { "type": "string" },
+    "models": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model_id", "provider", "capability_tier", "aliases", "origin_families", "task_evals"],
+        "properties": {
+          "model_id": { "type": "string", "minLength": 1 },
+          "provider": { "type": "string", "enum": ["gemini", "anthropic", "openai", "xai", "local"] },
+          "capability_tier": { "$ref": "common.schema.json#/$defs/model_tier" },
+          "aliases": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "origin_families": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "eval_ttl_days": { "type": "integer", "minimum": 1 },
+          "task_evals": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "benchmark": {
+                  "type": "object",
+                  "required": ["score", "updated_at"],
+                  "properties": {
+                    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "source": { "type": "string" },
+                    "updated_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+                  }
+                },
+                "telemetry": {
+                  "type": "object",
+                  "required": ["runs", "pass_rate", "wrong_assumption_rate", "updated_at"],
+                  "properties": {
+                    "runs": { "type": "integer", "minimum": 0 },
+                    "pass_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "scope_compliance_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "wrong_assumption_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "updated_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+                  }
+                },
+                "probe": {
+                  "type": "object",
+                  "required": ["score", "passed", "total", "updated_at"],
+                  "properties": {
+                    "score": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "passed": { "type": "integer", "minimum": 0 },
+                    "total": { "type": "integer", "minimum": 0 },
+                    "suite": { "type": "string" },
+                    "adapter": { "type": "string" },
+                    "updated_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

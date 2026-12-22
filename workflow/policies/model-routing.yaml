@@ -51,3 +51,95 @@ tier_guidance:
   balanced: "Feature specs, multi-file refactors, design/asset briefs, infra scripts."
   reasoning: "Isolated code review, architectural boundaries, tricky debugging, workflow design."
   frontier: "Critical cross-cutting architecture, high-risk invariants, repeated escalations."
+
+role_to_task_type:
+  coordinator: coordination
+  planner: planning
+  workflow-architect: planning
+  implementer: coding
+  infra: coding
+  reviewer: review
+  designer: design
+  asset-planner: design
+  creative-producer: design
+
+difficulty_scoring:
+  thresholds:
+    trivial_max: 0
+    low_max: 2
+    medium_max: 4
+    high_max: 6
+  weights:
+    files_small: 1
+    files_medium: 2
+    files_large: 3
+    modules_multi: 1
+    modules_many: 2
+    cross_cutting: 2
+    high_confirmation_zone: 2
+    many_acceptance_criteria: 1
+    review_fail: 1
+    debug_retry: 1
+    wrong_assumptions: 1
+    high_complexity_keyword: 2
+    medium_complexity_keyword: 1
+    trivial_keyword: -1
+
+origin_aliases:
+  antigravity: gemini
+  google: gemini
+  codex: gpt
+  openai: gpt
+  anthropic: claude
+  claude-code: claude
+  xai: grok
+
+# Default fallback candidate pools when the initiating agent omits available_models.
+origin_pools:
+  gemini:
+    - gemini-2.5-flash-lite
+    - gemini-2.5-flash
+    - gemini-2.5-pro
+    - gemini-3-pro
+    - claude-sonnet-4-5
+    - gpt-5.3-codex
+  claude:
+    - claude-haiku-4-5
+    - claude-sonnet-4-5
+    - claude-opus-4-5
+  gpt:
+    - gpt-4.1-mini
+    - gpt-4.1
+    - gpt-5.3-codex
+    - o3
+  grok:
+    - grok-3-mini
+    - grok-code-fast-1
+    - grok-4
+  cursor:
+    - gemini-2.5-flash
+    - claude-sonnet-4-5
+    - claude-opus-4-5
+    - gpt-5.3-codex
+    - grok-code-fast-1
+  local:
+    - qwen2.5-coder:14b
+
+eval_policy:
+  eval_ttl_days: 30
+  allow_stale_fallback: true
+  allow_untested_fallback: true
+  telemetry_min_runs: 4
+  telemetry_fail_pass_rate_below: 0.70
+  telemetry_fail_wrong_assumption_rate_at_least: 0.20
+  weights:
+    probe: 0.50
+    telemetry: 0.35
+    benchmark: 0.15
+  min_composite_score_by_task_type:
+    coordination: 0.70
+    planning: 0.80
+    coding: 0.75
+    debugging: 0.78
+    review: 0.80
+    design: 0.75

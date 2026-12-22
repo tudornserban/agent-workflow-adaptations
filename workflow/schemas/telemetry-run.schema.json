@@ -52,6 +52,13 @@
     "review_verdict": { "type": ["string", "null"], "enum": ["pass", "fail", "conditional", null] },
     "wrong_assumptions": { "type": "array", "items": { "type": "string" } },
     "errors": { "type": "array", "items": { "type": "string" } },
-    "module_id": { "type": ["string", "null"] }
+    "module_id": { "type": ["string", "null"] },
+    "task_type": {
+      "anyOf": [
+        { "$ref": "common.schema.json#/$defs/task_type" },
+        { "type": "null" }
+      ]
+    },
+    "origin": { "type": ["string", "null"] }
   }
 }
