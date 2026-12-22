@@ -23,6 +23,8 @@ from workflow.routing.registry import (
 
 DEFAULT_PROBES_PATH = Path(__file__).resolve().parent / "probes" / "core_probes.json"
 _FENCED_JSON_RE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL | re.IGNORECASE)
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_VALID_PROVIDERS = frozenset({"openai", "anthropic", "gemini", "xai", "local"})
 
 ModelInvoker = Callable[[str, str, str, str], str]
 
@@ -57,7 +59,7 @@ def load_probes(
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any] | None:
-    text = str(raw_text or "").strip()
+    text = _THINK_BLOCK_RE.sub("", str(raw_text or "")).strip()
     if not text:
         return None
     try:
@@ -100,7 +102,7 @@ def score_probe_response(probe: dict[str, Any], response_text: str) -> dict[str,
         parsed = _extract_json_object(response_text)
         _record("valid_json_object", parsed is not None, "" if parsed is not None else "could not parse JSON object")
         if parsed is None:
-            return {"passed": False, "score": 0.0, "checks": checks}
+            return {"passed": False, "score": 0.0, "check_pass_rate": 0.0, "checks": checks}
     else:
         _record("non_empty_response", bool(str(response_text or "").strip()))
 
@@ -179,10 +181,13 @@ def score_probe_response(probe: dict[str, Any], response_text: str) -> dict[str,
 
     total = len(checks)
     passed_cnt = sum(1 for c in checks if c["ok"])
-    score = round(passed_cnt / total, 4) if total else 0.0
+    passed = passed_cnt == total and total > 0
+    check_pass_rate = round(passed_cnt / total, 4) if total else 0.0
+    score = 1.0 if passed else 0.0
     return {
-        "passed": passed_cnt == total and total > 0,
+        "passed": passed,
         "score": score,
+        "check_pass_rate": check_pass_rate,
         "checks": checks,
     }
 
@@ -355,6 +360,7 @@ def run_eval_suite(
     eval_store_path: Path | str | None = None,
     update_registry: bool = False,
     invoker: ModelInvoker | None = None,
+    provider_override: str | None = None,
     timeout: int = 60,
 ) -> dict[str, Any]:
     """Run active probe evaluations across target models and persist results."""
@@ -363,6 +369,11 @@ def run_eval_suite(
         raise ValueError(f"Invalid adapter {adapter!r}; expected api, cli, or dry-run")
     if mode == "cli" and invoker is None and not (runner_cmd and runner_cmd.strip()):
         raise ValueError("runner_cmd is required when adapter='cli'")
+    norm_prov_override: str | None = None
+    if provider_override is not None and str(provider_override).strip():
+        norm_prov_override = str(provider_override).strip().lower()
+        if norm_prov_override not in _VALID_PROVIDERS:
+            raise ValueError(f"Invalid provider override {provider_override!r}; expected one of {sorted(_VALID_PROVIDERS)}")
 
     suite = load_probes(probes_path, task_types=task_types)
     probes = suite["probes"]
@@ -375,7 +386,14 @@ def run_eval_suite(
         if not canon or canon.lower() in seen:
             continue
         seen.add(canon.lower())
-        prov = str(entry.get("provider") or "unknown") if isinstance(entry, dict) else "unknown"
+        if norm_prov_override is not None:
+            prov = norm_prov_override
+        elif isinstance(entry, dict) and entry.get("provider"):
+            prov = str(entry["provider"])
+        elif ":" in canon:
+            prov = "local"
+        else:
+            prov = "unknown"
         target_models.append((canon, prov))
 
     if not target_models:
@@ -426,15 +444,20 @@ def run_eval_suite(
         for tt, items in sorted(per_task.items()):
             total = len(items)
             passed = sum(1 for x in items if x["passed"])
-            avg_score = round(sum(float(x["score"]) for x in items) / total, 4) if total else 0.0
+            pass_rate = round(passed / total, 4) if total else 0.0
+            avg_check_pass_rate = (
+                round(sum(float(x.get("check_pass_rate", x["score"])) for x in items) / total, 4) if total else 0.0
+            )
             task_summaries[tt] = {
-                "score": avg_score,
+                "score": pass_rate,
+                "check_pass_rate": avg_check_pass_rate,
                 "passed": passed,
                 "total": total,
                 "probes": items,
             }
             updates.setdefault(model_id, {}).setdefault(tt, {})["probe"] = {
-                "score": avg_score,
+                "score": pass_rate,
+                "check_pass_rate": avg_check_pass_rate,
                 "passed": passed,
                 "total": total,
                 "suite": suite["suite"],

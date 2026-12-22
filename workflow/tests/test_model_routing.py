@@ -272,7 +272,30 @@ class TestModelRoutingAndEvals(unittest.TestCase):
         self.assertFalse(score_probe_response(by_id["code-02-path-containment"], bad_eval)["passed"])
 
         # Invalid JSON returns score 0.0
-        self.assertEqual(score_probe_response(by_id["coord-01-fsm-next-state"], "not json")["score"], 0.0)
+        bad_json = score_probe_response(by_id["coord-01-fsm-next-state"], "not json")
+        self.assertEqual(bad_json["score"], 0.0)
+        self.assertEqual(bad_json["check_pass_rate"], 0.0)
+
+        # Strict scoring: failing a single critical check yields score 0.0 (no boilerplate inflation)
+        major_instead_of_blocking = json.dumps(
+            {
+                "verdict": "fail",
+                "severity": "major",
+                "issue": "SQL injection vulnerability",
+                "fix": "Use parameterized queries with ? placeholders",
+            }
+        )
+        scored_rev = score_probe_response(by_id["review-01-sql-injection"], major_instead_of_blocking)
+        self.assertFalse(scored_rev["passed"])
+        self.assertEqual(scored_rev["score"], 0.0)
+        self.assertGreater(scored_rev["check_pass_rate"], 0.8)
+
+        # <think>...</think> blocks are stripped cleanly before JSON extraction
+        with_think = (
+            '<think>{"next_state": "FAKE"}</think>\n'
+            '{"next_state": "REVIEWING", "next_role": "reviewer", "block_on_aspect2": false}'
+        )
+        self.assertTrue(score_probe_response(by_id["coord-01-fsm-next-state"], with_think)["passed"])
 
         # Mock invoker updates eval store and changes qualification
         cfg = _make_cfg()
@@ -308,6 +331,26 @@ class TestModelRoutingAndEvals(unittest.TestCase):
             self.assertTrue(dry["dry_run"])
             self.assertEqual(dry["planned_calls"], 2)
 
+            # Unlisted model with :tag infers local provider; provider_override wins explicitly
+            dry_tag = run_eval_suite(
+                config=cfg,
+                models=["unlisted-coder:14b"],
+                adapter="dry-run",
+                task_types=["coding"],
+                eval_store_path=store,
+            )
+            self.assertEqual(dry_tag["models"][0]["provider"], "local")
+
+            dry_ov = run_eval_suite(
+                config=cfg,
+                models=["custom-local-model"],
+                adapter="dry-run",
+                task_types=["coding"],
+                provider_override="local",
+                eval_store_path=store,
+            )
+            self.assertEqual(dry_ov["models"][0]["provider"], "local")
+
     def test_cli_adapter_uses_shell_false(self) -> None:
         fake_proc = mock.Mock(returncode=0, stdout='{"ok": true}', stderr="")
         with mock.patch("workflow.routing.eval_probes.subprocess.run", return_value=fake_proc) as mocked:
@@ -327,6 +370,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 ["select", "--origin", "gemini", "--role", "implementer", "--objective", "Fix typo", "--available-models", "Gemini Flash,Gemini Neon (High)"],
                 ["status", "--origin", "gemini"],
                 ["eval", "--models", "gemini-2.5-pro", "--task-types", "coding,review", "--dry-run"],
+                ["eval", "--models", "unlisted:7b", "--provider", "local", "--task-types", "coding", "--dry-run"],
                 ["sync-telemetry"],
             ):
                 proc = subprocess.run(base_cmd + extra, capture_output=True, text=True, check=False)

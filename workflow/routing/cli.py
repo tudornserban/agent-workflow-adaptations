@@ -79,6 +79,12 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--models", required=True, help="Comma-separated model IDs or aliases")
     p_eval.add_argument("--task-types", default=None, help="Comma-separated task types to run")
     p_eval.add_argument("--adapter", choices=("dry-run", "api", "cli"), default="api")
+    p_eval.add_argument(
+        "--provider",
+        choices=("openai", "anthropic", "gemini", "xai", "local"),
+        default=None,
+        help="Override provider for unlisted/local models",
+    )
     p_eval.add_argument("--dry-run", action="store_true", help="Plan probe calls without invoking models")
     p_eval.add_argument("--probes", default=None, help="Optional custom probes JSON path")
     p_eval.add_argument("--runner-cmd", default=None, help="CLI runner template containing {model}")
@@ -165,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
                 runner_cmd=args.runner_cmd,
                 eval_store_path=args.eval_store,
                 update_registry=args.update_registry,
+                provider_override=args.provider,
                 timeout=args.timeout,
             )
             print(json.dumps(payload, indent=2))
