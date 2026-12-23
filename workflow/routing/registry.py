@@ -559,6 +559,7 @@ def sync_telemetry_to_eval_store(
         synced_count += 1
 
     written: list[str] = []
+    local_offload_tripped = False
     if updates:
         written = record_channel_updates(
             updates,
@@ -566,11 +567,44 @@ def sync_telemetry_to_eval_store(
             eval_store_path=eval_store_path,
             update_registry=update_registry,
         )
+        # Trip local_offload circuit breaker if any local model degrades in real telemetry.
+        from workflow.routing.local_offload import get_local_offload_policy, record_local_failure
+
+        lo_policy = get_local_offload_policy(cfg)
+        cb = lo_policy.get("circuit_breaker") or {}
+        min_runs = int(cb.get("min_telemetry_runs", 4))
+        fail_pass = float(cb.get("telemetry_fail_pass_rate_below", 0.70))
+        fail_wrong = float(cb.get("telemetry_fail_wrong_assumption_rate_at_least", 0.20))
+        reg_models = merged_reg.get("models") or {}
+        for mid, task_map in updates.items():
+            entry = reg_models.get(mid)
+            is_local = (isinstance(entry, dict) and str(entry.get("provider") or "").lower() == "local") or (":" in mid)
+            if not is_local:
+                continue
+            for tt, ch_map in task_map.items():
+                tel = ch_map.get("telemetry")
+                if not isinstance(tel, dict):
+                    continue
+                runs = int(tel.get("runs", 0))
+                pr = float(tel.get("pass_rate", 1.0))
+                wr = float(tel.get("wrong_assumption_rate", 0.0))
+                if runs >= min_runs and (pr < fail_pass or wr >= fail_wrong):
+                    trip_res = record_local_failure(
+                        cfg,
+                        model_id=mid,
+                        reason=f"task={tt} pass_rate={pr:.2f} wrong_assumption_rate={wr:.2f} over {runs} runs",
+                        kind="telemetry_degradation",
+                        eval_store_path=eval_store_path,
+                    )
+                    if trip_res.get("tripped"):
+                        local_offload_tripped = True
+
     return {
         "ok": True,
         "total_runs_scanned": int(report.get("total_runs", 0)),
         "synced_model_task_entries": synced_count,
         "models_updated": sorted(updates.keys()),
+        "local_offload_tripped": local_offload_tripped,
         "written_paths": written,
     }
 

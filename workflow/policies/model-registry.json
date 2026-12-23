@@ -230,17 +230,63 @@
     "qwen2.5-coder:14b": {
       "model_id": "qwen2.5-coder:14b",
       "provider": "local",
-      "capability_tier": "nano",
+      "capability_tier": "fast",
       "aliases": ["local-coder"],
       "origin_families": ["local"],
       "eval_ttl_days": 30,
       "task_evals": {
-        "coordination": { "benchmark": { "score": 0.72, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
-        "planning": { "benchmark": { "score": 0.65, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
-        "coding": { "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
-        "debugging": { "benchmark": { "score": 0.68, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
-        "review": { "benchmark": { "score": 0.64, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } },
-        "design": { "benchmark": { "score": 0.62, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" } }
+        "coordination": {
+          "benchmark": { "score": 0.72, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        },
+        "planning": {
+          "benchmark": { "score": 0.65, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        },
+        "coding": {
+          "benchmark": { "score": 0.76, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        },
+        "debugging": {
+          "benchmark": { "score": 0.68, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 0.5, "check_pass_rate": 0.5, "passed": 1, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        },
+        "review": {
+          "benchmark": { "score": 0.64, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        },
+        "design": {
+          "benchmark": { "score": 0.62, "source": "seed_baseline_2026_12", "updated_at": "2026-12-22T00:00:00Z" },
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T20:02:00Z" }
+        }
+      }
+    },
+    "llama3.2:latest": {
+      "model_id": "llama3.2:latest",
+      "provider": "local",
+      "capability_tier": "nano",
+      "aliases": ["llama3.2"],
+      "origin_families": ["local"],
+      "eval_ttl_days": 30,
+      "task_evals": {
+        "coordination": {
+          "probe": { "score": 0.5, "check_pass_rate": 0.9285, "passed": 1, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        },
+        "planning": {
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        },
+        "coding": {
+          "probe": { "score": 0.5, "check_pass_rate": 0.9445, "passed": 1, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        },
+        "debugging": {
+          "probe": { "score": 1.0, "check_pass_rate": 1.0, "passed": 2, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        },
+        "review": {
+          "probe": { "score": 0.0, "check_pass_rate": 0.882, "passed": 0, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        },
+        "design": {
+          "probe": { "score": 0.0, "check_pass_rate": 0.7857, "passed": 0, "total": 2, "suite": "core_probes_v1", "adapter": "api", "updated_at": "2026-12-22T19:01:24Z" }
+        }
       }
     }
   }

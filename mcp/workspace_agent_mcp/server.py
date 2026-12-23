@@ -46,6 +46,7 @@ from workflow.knowledge.vector_backend import (
     VectorBackend,
 )
 from workflow.orchestrator import state_machine
+from workflow.routing.local_offload import inspect_local_offload, record_local_failure
 from workflow.routing.registry import get_qualification_status, sync_telemetry_to_eval_store
 from workflow.routing.router import select_model
 from workflow.tools import build_knowledge_index, evaluate_runs, validate_handoff
@@ -1283,6 +1284,7 @@ class WorkspaceAgentHandlers:
         debug_retry_count: int = 0,
         wrong_assumptions_total: int = 0,
         allow_unqualified_fallback: bool = False,
+        allow_local_offload: bool = True,
         project_relative: str = "",
     ) -> str:
         try:
@@ -1307,6 +1309,7 @@ class WorkspaceAgentHandlers:
                 debug_retry_count=debug_retry_count,
                 wrong_assumptions_total=wrong_assumptions_total,
                 allow_unqualified_fallback=allow_unqualified_fallback,
+                allow_local_offload=allow_local_offload,
                 eval_store_path=eval_store,
             )
             return json.dumps(res, indent=2)
@@ -1356,6 +1359,43 @@ class WorkspaceAgentHandlers:
             return json.dumps({"ok": False, "error": str(exc)})
 
 
+    def route_local_status(
+        self,
+        project_relative: str = "",
+    ) -> str:
+        try:
+            _, cfg, _ = self._resolve_project_and_config(project_relative)
+            eval_store = self.kb_dir / "model-evals.json"
+            res = inspect_local_offload(cfg, eval_store_path=eval_store)
+            return json.dumps(res, indent=2)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def route_report_local_failure(
+        self,
+        agent_role: str,
+        model_id: str,
+        reason: str,
+        kind: str = "runtime_error",
+        project_relative: str = "",
+    ) -> str:
+        if agent_role not in validate_handoff.ROLE_IDS:
+            return json.dumps({"ok": False, "error": f"invalid agent_role: {agent_role}"})
+        try:
+            _, cfg, _ = self._resolve_project_and_config(project_relative)
+            eval_store = self.kb_dir / "model-evals.json"
+            res = record_local_failure(
+                cfg,
+                model_id=model_id,
+                reason=reason,
+                kind=kind,
+                eval_store_path=eval_store,
+            )
+            return json.dumps(res, indent=2)
+        except Exception as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+
 def create_mcp_server() -> Any:
     try:
         from mcp.server.fastmcp import FastMCP
@@ -1398,10 +1438,12 @@ def create_mcp_server() -> Any:
     server.tool()(handlers.kb_promote_mark)
     server.tool()(handlers.kb_mint_scope_token)
 
-    # Model Routing & Periodic Eval Tools (3)
+    # Model Routing & Periodic Eval Tools (5)
     server.tool()(handlers.route_select_model)
     server.tool()(handlers.route_eval_status)
     server.tool()(handlers.route_sync_telemetry)
+    server.tool()(handlers.route_local_status)
+    server.tool()(handlers.route_report_local_failure)
     return server
 
 
