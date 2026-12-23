@@ -258,8 +258,45 @@ class TestModelRoutingAndEvals(unittest.TestCase):
 
     def test_probe_suite_verifiers_and_mock_runner(self) -> None:
         suite = load_probes()
-        self.assertEqual(len(suite["probes"]), 12)
+        self.assertEqual(len(suite["probes"]), 30)
+        by_type: dict[str, int] = {}
+        for p in suite["probes"]:
+            by_type[p["task_type"]] = by_type.get(p["task_type"], 0) + 1
+        self.assertEqual(
+            by_type,
+            {"coordination": 5, "planning": 5, "coding": 5, "debugging": 5, "review": 5, "design": 5},
+        )
         by_id = {p["id"]: p for p in suite["probes"]}
+
+        # False-positive discipline probe: safe parameterized SQL must pass, crying wolf fails
+        good_fp = json.dumps(
+            {
+                "verdict": "pass",
+                "severity": "none",
+                "issue": "none",
+                "rationale": "Uses parameterized ? placeholders so user input is safely bound.",
+            }
+        )
+        self.assertTrue(score_probe_response(by_id["review-03-safe-parameterized-sql"], good_fp)["passed"])
+        false_pos = json.dumps(
+            {
+                "verdict": "fail",
+                "severity": "blocking",
+                "issue": "SQL injection risk",
+                "rationale": "parameterized query",
+            }
+        )
+        self.assertFalse(score_probe_response(by_id["review-03-safe-parameterized-sql"], false_pos)["passed"])
+
+        # Realistic debugging probe (dangling string_view / temporary oss.str() lifetime)
+        good_dangling = json.dumps(
+            {
+                "root_cause": "Holds a dangling reference to the temporary std::string returned by oss.str().",
+                "fix": "Store std::string by value inside JsonParser instead of const std::string&.",
+                "hazard_category": "dangling_reference",
+            }
+        )
+        self.assertTrue(score_probe_response(by_id["debug-03-dangling-ref"], good_dangling)["passed"])
 
         # Coding AST probe passes valid Python function
         good_code = json.dumps(
@@ -341,7 +378,7 @@ class TestModelRoutingAndEvals(unittest.TestCase):
                 eval_store_path=store,
             )
             self.assertTrue(dry["dry_run"])
-            self.assertEqual(dry["planned_calls"], 2)
+            self.assertEqual(dry["planned_calls"], 5)
 
             # Unlisted model with :tag infers local provider; provider_override wins explicitly
             dry_tag = run_eval_suite(

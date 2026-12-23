@@ -69,6 +69,103 @@ def _discover_telemetry_files(repo_root: Path, specs_dir: str = "specs") -> list
     return sorted(found)
 
 
+def is_playtest_telemetry(path: Path, run: dict[str, Any], repo_root: Path | None = None) -> bool:
+    """Return True when a telemetry file originates from the automated playtest harness."""
+    try:
+        rel_parts = path.resolve().relative_to(repo_root.resolve()).parts if repo_root else path.parts
+    except ValueError:
+        rel_parts = path.parts
+    if "playtest" in tuple(p.lower() for p in rel_parts):
+        return True
+    run_id = str(run.get("run_id") or "").strip().lower()
+    return run_id.startswith(("pt-a1-", "pt-a2-"))
+
+
+def _load_failure_events(repo_root: Path) -> list[dict[str, Any]]:
+    """Read fail / ESCALATED transitions from workflow/logs/events.jsonl (fail-open)."""
+    log_path = repo_root / "workflow" / "logs" / "events.jsonl"
+    if not log_path.is_file():
+        return []
+    out: list[dict[str, Any]] = []
+    try:
+        raw_lines = log_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    for raw in raw_lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        try:
+            ev = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("action") == "fail" or str(ev.get("to_state") or "").upper() == "ESCALATED":
+            out.append(ev)
+    return out
+
+
+def _build_repo_anomalies(
+    project_id: str,
+    eng_runs: list[dict[str, Any]],
+    failure_events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    runs_by_feature: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    wrong_assumption_events: list[dict[str, Any]] = []
+    for run in eng_runs:
+        fid = str(run.get("feature_id") or "").strip()
+        if fid:
+            runs_by_feature[fid].append(run)
+        wa_list = [str(x).strip() for x in (run.get("wrong_assumptions") or []) if str(x).strip()]
+        wa_count = int(run.get("wrong_assumptions_count", 0) or 0)
+        err_list = [str(x).strip() for x in (run.get("errors") or []) if str(x).strip()]
+        if wa_count > 0 or wa_list or err_list:
+            wrong_assumption_events.append(
+                {
+                    "project_id": project_id,
+                    "feature_id": fid or None,
+                    "run_id": run.get("run_id"),
+                    "role": run.get("role"),
+                    "state": run.get("state"),
+                    "actual_model": run.get("actual_model"),
+                    "wrong_assumptions_count": wa_count,
+                    "wrong_assumptions": wa_list,
+                    "errors": err_list,
+                }
+            )
+
+    escalated_count = 0
+    untraced_failures: list[dict[str, Any]] = []
+    for ev in failure_events:
+        to_state = str(ev.get("to_state") or "").upper()
+        if to_state == "ESCALATED":
+            escalated_count += 1
+        fid = str(ev.get("feature_id") or "").strip()
+        feat_runs = runs_by_feature.get(fid, [])
+        failed_tel = [r for r in feat_runs if r.get("status") in ("fail", "blocked")]
+        if not failed_tel:
+            untraced_failures.append(
+                {
+                    "project_id": project_id,
+                    "feature_id": fid or None,
+                    "at": ev.get("at"),
+                    "from_state": ev.get("from_state"),
+                    "to_state": ev.get("to_state"),
+                    "reason": str(ev.get("reason") or "").strip(),
+                    "telemetry_runs_for_feature": len(feat_runs),
+                    "failed_telemetry_runs_for_feature": len(failed_tel),
+                }
+            )
+
+    return {
+        "failed_events_count": len(failure_events),
+        "escalated_events_count": escalated_count,
+        "untraced_failures": untraced_failures,
+        "wrong_assumption_events": wrong_assumption_events,
+    }
+
+
 _DEFAULT_ROLE_TO_TASK_TYPE: dict[str, str] = {
     "coordinator": "coordination",
     "planner": "planning",
@@ -193,19 +290,38 @@ def evaluate_repo(repo_root: Path, config: dict[str, Any] | None = None) -> dict
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo)
     files = _discover_telemetry_files(repo, specs_dir=str(cfg.get("specs_dir", "specs")))
-    runs: list[dict[str, Any]] = []
+    eng_runs: list[dict[str, Any]] = []
+    playtest_runs: list[dict[str, Any]] = []
     for f in files:
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
         if isinstance(doc, dict) and doc.get("telemetry_schema_version") == 2:
-            runs.append(doc)
+            if is_playtest_telemetry(f, doc, repo_root=repo):
+                playtest_runs.append(doc)
+            else:
+                eng_runs.append(doc)
     routing = cfg.get("routing") or {}
     thresholds = routing.get("evaluator_thresholds") or {}
     role_map = routing.get("role_to_task_type") if isinstance(routing.get("role_to_task_type"), dict) else None
-    summary = _summarize_runs(runs, cfg.get("pricing") or {}, thresholds, role_to_task_type=role_map)
-    summary["project_id"] = cfg.get("project_id", repo.name.lower())
+    pricing = cfg.get("pricing") or {}
+    summary = _summarize_runs(eng_runs, pricing, thresholds, role_to_task_type=role_map)
+    pt_summary = _summarize_runs(playtest_runs, pricing, thresholds, role_to_task_type=role_map)
+    project_id = str(cfg.get("project_id", repo.name.lower()))
+    failure_events = _load_failure_events(repo)
+    summary["playtest"] = {
+        "total_runs": pt_summary["total_runs"],
+        "illustrative_estimated_cost_usd": pt_summary["illustrative_estimated_cost_usd"],
+        "by_role_tier": pt_summary["by_role_tier"],
+        "by_model_task": pt_summary["by_model_task"],
+    }
+    summary["illustrative_estimated_cost_usd"] = round(
+        float(summary["illustrative_estimated_cost_usd"]) + float(pt_summary["illustrative_estimated_cost_usd"]),
+        6,
+    )
+    summary["anomalies"] = _build_repo_anomalies(project_id, eng_runs, failure_events)
+    summary["project_id"] = project_id
     summary["repo_root"] = str(repo)
     summary["generated_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return summary
@@ -224,25 +340,58 @@ def evaluate_workspace(workspace_root: Path, workflow_root: Path | None = None) 
     if (ws / "CoreEngine").is_dir():
         candidate_repos.append(ws / "CoreEngine")
 
-    all_runs: list[dict[str, Any]] = []
+    all_eng_runs: list[dict[str, Any]] = []
+    all_playtest_runs: list[dict[str, Any]] = []
+    all_untraced_failures: list[dict[str, Any]] = []
+    all_wrong_assumptions: list[dict[str, Any]] = []
+    total_failed_events = 0
+    total_escalated_events = 0
     repo_reports: list[dict[str, Any]] = []
     for repo in candidate_repos:
         cfg = load_project_config(repo, workflow_root=wf_root)
         rep = evaluate_repo(repo, config=cfg)
-        if rep["total_runs"] > 0:
+        pt_count = int((rep.get("playtest") or {}).get("total_runs", 0))
+        fail_ev_count = int((rep.get("anomalies") or {}).get("failed_events_count", 0))
+        if rep["total_runs"] > 0 or pt_count > 0 or fail_ev_count > 0:
             repo_reports.append(rep)
+            anom = rep.get("anomalies") or {}
+            total_failed_events += int(anom.get("failed_events_count", 0))
+            total_escalated_events += int(anom.get("escalated_events_count", 0))
+            all_untraced_failures.extend(anom.get("untraced_failures") or [])
+            all_wrong_assumptions.extend(anom.get("wrong_assumption_events") or [])
             for f in _discover_telemetry_files(repo, specs_dir=str(cfg.get("specs_dir", "specs"))):
                 try:
                     doc = json.loads(f.read_text(encoding="utf-8"))
                 except (OSError, json.JSONDecodeError):
                     continue
                 if isinstance(doc, dict) and doc.get("telemetry_schema_version") == 2:
-                    all_runs.append(doc)
+                    if is_playtest_telemetry(f, doc, repo_root=repo):
+                        all_playtest_runs.append(doc)
+                    else:
+                        all_eng_runs.append(doc)
 
     base_routing = base_cfg.get("routing") or {}
     thresholds = base_routing.get("evaluator_thresholds") or {}
     role_map = base_routing.get("role_to_task_type") if isinstance(base_routing.get("role_to_task_type"), dict) else None
-    agg = _summarize_runs(all_runs, base_cfg.get("pricing") or {}, thresholds, role_to_task_type=role_map)
+    pricing = base_cfg.get("pricing") or {}
+    agg = _summarize_runs(all_eng_runs, pricing, thresholds, role_to_task_type=role_map)
+    pt_agg = _summarize_runs(all_playtest_runs, pricing, thresholds, role_to_task_type=role_map)
+    agg["playtest"] = {
+        "total_runs": pt_agg["total_runs"],
+        "illustrative_estimated_cost_usd": pt_agg["illustrative_estimated_cost_usd"],
+        "by_role_tier": pt_agg["by_role_tier"],
+        "by_model_task": pt_agg["by_model_task"],
+    }
+    agg["illustrative_estimated_cost_usd"] = round(
+        float(agg["illustrative_estimated_cost_usd"]) + float(pt_agg["illustrative_estimated_cost_usd"]),
+        6,
+    )
+    agg["anomalies"] = {
+        "failed_events_count": total_failed_events,
+        "escalated_events_count": total_escalated_events,
+        "untraced_failures": all_untraced_failures,
+        "wrong_assumption_events": all_wrong_assumptions,
+    }
     agg["workspace_root"] = str(ws)
     agg["generated_at_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     agg["repos"] = repo_reports

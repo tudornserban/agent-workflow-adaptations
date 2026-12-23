@@ -1,0 +1,852 @@
+{
+  "total_runs": 50,
+  "illustrative_estimated_cost_usd": 5.831865,
+  "cost_note": "Illustrative estimates only; non-billing.",
+  "by_role_tier": {
+    "implementer:balanced": {
+      "runs": 6,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.3333,
+      "illustrative_estimated_cost_usd": 0.9315,
+      "recommendation": "up_tier"
+    },
+    "implementer:fast": {
+      "runs": 3,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "implementer:frontier": {
+      "runs": 3,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "implementer:reasoning": {
+      "runs": 8,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.25,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "up_tier"
+    },
+    "implementer:unknown": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "planner:balanced": {
+      "runs": 6,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.03,
+      "recommendation": "keep"
+    },
+    "planner:frontier": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "planner:reasoning": {
+      "runs": 4,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.5,
+      "illustrative_estimated_cost_usd": 1.737,
+      "recommendation": "up_tier"
+    },
+    "planner:unknown": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "reviewer:fast": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    },
+    "reviewer:frontier": {
+      "runs": 3,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 2.6175,
+      "recommendation": "keep"
+    },
+    "reviewer:reasoning": {
+      "runs": 12,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.51,
+      "recommendation": "down_tier"
+    },
+    "reviewer:unknown": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep"
+    }
+  },
+  "by_model_task": {
+    "composer:coding": {
+      "runs": 2,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.5,
+      "illustrative_estimated_cost_usd": 0.735,
+      "recommendation": "keep",
+      "model_id": "composer",
+      "task_type": "coding",
+      "last_run_at": "2026-11-28T19:00:00Z"
+    },
+    "composer:planning": {
+      "runs": 2,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.5,
+      "illustrative_estimated_cost_usd": 0.84,
+      "recommendation": "keep",
+      "model_id": "composer",
+      "task_type": "planning",
+      "last_run_at": "2026-11-28T18:30:00Z"
+    },
+    "composer:review": {
+      "runs": 2,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep",
+      "model_id": "composer",
+      "task_type": "review",
+      "last_run_at": "2026-11-28T19:05:00Z"
+    },
+    "grok-4.7-high:coding": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep",
+      "model_id": "grok-4.7-high",
+      "task_type": "coding",
+      "last_run_at": "2026-11-26T21:29:57Z"
+    },
+    "grok-4.7-high:planning": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 1.0,
+      "illustrative_estimated_cost_usd": 0.447,
+      "recommendation": "keep",
+      "model_id": "grok-4.7-high",
+      "task_type": "planning",
+      "last_run_at": "2026-11-26T21:18:30Z"
+    },
+    "grok-4.7-high:review": {
+      "runs": 1,
+      "pass_rate": 1.0,
+      "scope_compliance_rate": 1.0,
+      "wrong_assumption_rate": 0.0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "recommendation": "keep",
+      "model_id": "grok-4.7-high",
+      "task_type": "review",
+      "last_run_at": "2026-11-26T21:44:26Z"
+    }
+  },
+  "playtest": {
+    "total_runs": 24,
+    "illustrative_estimated_cost_usd": 0.005865,
+    "by_role_tier": {
+      "designer:nano": {
+        "runs": 3,
+        "pass_rate": 1.0,
+        "scope_compliance_rate": 1.0,
+        "wrong_assumption_rate": 0.0,
+        "illustrative_estimated_cost_usd": 0.005865,
+        "recommendation": "keep"
+      },
+      "implementer:fast": {
+        "runs": 21,
+        "pass_rate": 1.0,
+        "scope_compliance_rate": 1.0,
+        "wrong_assumption_rate": 0.0,
+        "illustrative_estimated_cost_usd": 0.0,
+        "recommendation": "down_tier"
+      }
+    },
+    "by_model_task": {
+      "qwen2.5-coder:14b:design": {
+        "runs": 3,
+        "pass_rate": 1.0,
+        "scope_compliance_rate": 1.0,
+        "wrong_assumption_rate": 0.0,
+        "illustrative_estimated_cost_usd": 0.005865,
+        "recommendation": "keep",
+        "model_id": "qwen2.5-coder:14b",
+        "task_type": "design",
+        "last_run_at": "2026-12-23T17:02:21Z"
+      }
+    }
+  },
+  "anomalies": {
+    "failed_events_count": 4,
+    "escalated_events_count": 0,
+    "untraced_failures": [
+      {
+        "project_id": "bootleg-grimoire",
+        "feature_id": "02_shop_core",
+        "at": "2026-11-28T19:22:46Z",
+        "from_state": "REVIEWING",
+        "to_state": "IMPLEMENTING",
+        "reason": "Review found unsupported civic cipher assignments and unnormalized registered keys accepted by catalog",
+        "telemetry_runs_for_feature": 0,
+        "failed_telemetry_runs_for_feature": 0
+      },
+      {
+        "project_id": "bootleg-grimoire",
+        "feature_id": "02_shop_core",
+        "at": "2026-11-28T19:24:17Z",
+        "from_state": "REVIEWING",
+        "to_state": "IMPLEMENTING",
+        "reason": "Review reproduced an unhandled Raw Arcane fallback with authored vowel-only echo",
+        "telemetry_runs_for_feature": 0,
+        "failed_telemetry_runs_for_feature": 0
+      },
+      {
+        "project_id": "bootleg-grimoire",
+        "feature_id": "03_godot_client",
+        "at": "2026-11-28T19:28:00Z",
+        "from_state": "REVIEWING",
+        "to_state": "IMPLEMENTING",
+        "reason": "Independent review reproduced previous draft resubmission after restarting and harvesting",
+        "telemetry_runs_for_feature": 0,
+        "failed_telemetry_runs_for_feature": 0
+      },
+      {
+        "project_id": "dog-district",
+        "feature_id": "gallery-spike",
+        "at": "2026-12-23T14:25:08Z",
+        "from_state": "REVIEWING",
+        "to_state": "IMPLEMENTING",
+        "reason": "Address reviewer follow-ups on ribbon bounds, saved reading context and playback parity before delivery.",
+        "telemetry_runs_for_feature": 2,
+        "failed_telemetry_runs_for_feature": 0
+      }
+    ],
+    "wrong_assumption_events": [
+      {
+        "project_id": "dog-district",
+        "feature_id": "gallery-guidance",
+        "run_id": "gallery-guidance-01",
+        "role": "implementer",
+        "state": "VERIFYING",
+        "actual_model": null,
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "The workflow shortens individual fields even below the total digest budget. Split long observations and guard their lengths before running the panel."
+        ],
+        "errors": []
+      },
+      {
+        "project_id": "dog-district",
+        "feature_id": "gallery-spike",
+        "run_id": "gallery-implementation-01",
+        "role": "implementer",
+        "state": "VERIFYING",
+        "actual_model": null,
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "The initial market fixture exhausted the zero-ticket budget before the first bid. Increased common starting liquidity and retested all policies."
+        ],
+        "errors": []
+      },
+      {
+        "project_id": "riotjam",
+        "feature_id": "m1-headless-combat-core",
+        "run_id": "m1-impl-001",
+        "role": "implementer",
+        "state": "IMPLEMENTING",
+        "actual_model": null,
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "Initial JsonParser held const std::string& to temporary oss.str(); fixed to std::string by value on first test run."
+        ],
+        "errors": []
+      },
+      {
+        "project_id": "misspellcasters",
+        "feature_id": "m4-prototype-playtest-fixes",
+        "run_id": "m4-plan-001",
+        "role": "planner",
+        "state": "SPEC_READY",
+        "actual_model": "grok-4.7-high",
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "AlphabetLedger::ClearHypothesis deletes the ledger key when a hypothesis is cleared. It does not: it sets status Unknown and clears trait_id, and ToRedactedJson still emits the key."
+        ],
+        "errors": []
+      },
+      {
+        "project_id": "misspellcasters",
+        "feature_id": "m5-v2-tuning-config-and-data",
+        "run_id": "m5-plan-001",
+        "role": "planner",
+        "state": "SPEC_READY",
+        "actual_model": "composer",
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "Brief requires immediate rewrite of onboarding_act0.json to v2; v1 file retained for simulation gate until m9."
+        ],
+        "errors": []
+      },
+      {
+        "project_id": "misspellcasters",
+        "feature_id": "m6-v2-compiler-and-aligner",
+        "run_id": "m6-impl-001",
+        "role": "implementer",
+        "state": "IMPLEMENTING",
+        "actual_model": "composer",
+        "wrong_assumptions_count": 1,
+        "wrong_assumptions": [
+          "letters.repeat_total array entries parsed as integers instead of pct until TuningConfig fix"
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "workspace_root": "/Users/tudorserban/Work/Separate",
+  "generated_at_utc": "2026-12-23T19:33:18Z",
+  "repos": [
+    {
+      "total_runs": 0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {},
+      "by_model_task": {},
+      "playtest": {
+        "total_runs": 0,
+        "illustrative_estimated_cost_usd": 0.0,
+        "by_role_tier": {},
+        "by_model_task": {}
+      },
+      "anomalies": {
+        "failed_events_count": 3,
+        "escalated_events_count": 0,
+        "untraced_failures": [
+          {
+            "project_id": "bootleg-grimoire",
+            "feature_id": "02_shop_core",
+            "at": "2026-11-28T19:22:46Z",
+            "from_state": "REVIEWING",
+            "to_state": "IMPLEMENTING",
+            "reason": "Review found unsupported civic cipher assignments and unnormalized registered keys accepted by catalog",
+            "telemetry_runs_for_feature": 0,
+            "failed_telemetry_runs_for_feature": 0
+          },
+          {
+            "project_id": "bootleg-grimoire",
+            "feature_id": "02_shop_core",
+            "at": "2026-11-28T19:24:17Z",
+            "from_state": "REVIEWING",
+            "to_state": "IMPLEMENTING",
+            "reason": "Review reproduced an unhandled Raw Arcane fallback with authored vowel-only echo",
+            "telemetry_runs_for_feature": 0,
+            "failed_telemetry_runs_for_feature": 0
+          },
+          {
+            "project_id": "bootleg-grimoire",
+            "feature_id": "03_godot_client",
+            "at": "2026-11-28T19:28:00Z",
+            "from_state": "REVIEWING",
+            "to_state": "IMPLEMENTING",
+            "reason": "Independent review reproduced previous draft resubmission after restarting and harvesting",
+            "telemetry_runs_for_feature": 0,
+            "failed_telemetry_runs_for_feature": 0
+          }
+        ],
+        "wrong_assumption_events": []
+      },
+      "project_id": "bootleg-grimoire",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/BootlegGrimoire",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    },
+    {
+      "total_runs": 5,
+      "illustrative_estimated_cost_usd": 0.005865,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {
+        "implementer:reasoning": {
+          "runs": 5,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.4,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "up_tier"
+        }
+      },
+      "by_model_task": {},
+      "playtest": {
+        "total_runs": 3,
+        "illustrative_estimated_cost_usd": 0.005865,
+        "by_role_tier": {
+          "designer:nano": {
+            "runs": 3,
+            "pass_rate": 1.0,
+            "scope_compliance_rate": 1.0,
+            "wrong_assumption_rate": 0.0,
+            "illustrative_estimated_cost_usd": 0.005865,
+            "recommendation": "keep"
+          }
+        },
+        "by_model_task": {
+          "qwen2.5-coder:14b:design": {
+            "runs": 3,
+            "pass_rate": 1.0,
+            "scope_compliance_rate": 1.0,
+            "wrong_assumption_rate": 0.0,
+            "illustrative_estimated_cost_usd": 0.005865,
+            "recommendation": "keep",
+            "model_id": "qwen2.5-coder:14b",
+            "task_type": "design",
+            "last_run_at": "2026-12-23T17:02:21Z"
+          }
+        }
+      },
+      "anomalies": {
+        "failed_events_count": 1,
+        "escalated_events_count": 0,
+        "untraced_failures": [
+          {
+            "project_id": "dog-district",
+            "feature_id": "gallery-spike",
+            "at": "2026-12-23T14:25:08Z",
+            "from_state": "REVIEWING",
+            "to_state": "IMPLEMENTING",
+            "reason": "Address reviewer follow-ups on ribbon bounds, saved reading context and playback parity before delivery.",
+            "telemetry_runs_for_feature": 2,
+            "failed_telemetry_runs_for_feature": 0
+          }
+        ],
+        "wrong_assumption_events": [
+          {
+            "project_id": "dog-district",
+            "feature_id": "gallery-guidance",
+            "run_id": "gallery-guidance-01",
+            "role": "implementer",
+            "state": "VERIFYING",
+            "actual_model": null,
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "The workflow shortens individual fields even below the total digest budget. Split long observations and guard their lengths before running the panel."
+            ],
+            "errors": []
+          },
+          {
+            "project_id": "dog-district",
+            "feature_id": "gallery-spike",
+            "run_id": "gallery-implementation-01",
+            "role": "implementer",
+            "state": "VERIFYING",
+            "actual_model": null,
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "The initial market fixture exhausted the zero-ticket budget before the first bid. Increased common starting liquidity and retested all policies."
+            ],
+            "errors": []
+          }
+        ]
+      },
+      "project_id": "dog-district",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/DogDistrict",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    },
+    {
+      "total_runs": 17,
+      "illustrative_estimated_cost_usd": 0.03,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {
+        "implementer:balanced": {
+          "runs": 3,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "implementer:fast": {
+          "runs": 3,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "planner:balanced": {
+          "runs": 5,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.03,
+          "recommendation": "keep"
+        },
+        "reviewer:reasoning": {
+          "runs": 6,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        }
+      },
+      "by_model_task": {},
+      "playtest": {
+        "total_runs": 0,
+        "illustrative_estimated_cost_usd": 0.0,
+        "by_role_tier": {},
+        "by_model_task": {}
+      },
+      "anomalies": {
+        "failed_events_count": 0,
+        "escalated_events_count": 0,
+        "untraced_failures": [],
+        "wrong_assumption_events": []
+      },
+      "project_id": "dynamicgo",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/DynamicGO",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    },
+    {
+      "total_runs": 0,
+      "illustrative_estimated_cost_usd": 0.0,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {},
+      "by_model_task": {},
+      "playtest": {
+        "total_runs": 21,
+        "illustrative_estimated_cost_usd": 0.0,
+        "by_role_tier": {
+          "implementer:fast": {
+            "runs": 21,
+            "pass_rate": 1.0,
+            "scope_compliance_rate": 1.0,
+            "wrong_assumption_rate": 0.0,
+            "illustrative_estimated_cost_usd": 0.0,
+            "recommendation": "down_tier"
+          }
+        },
+        "by_model_task": {}
+      },
+      "anomalies": {
+        "failed_events_count": 0,
+        "escalated_events_count": 0,
+        "untraced_failures": [],
+        "wrong_assumption_events": []
+      },
+      "project_id": "rationalinsanity",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/RationalInsanity-v030",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    },
+    {
+      "total_runs": 3,
+      "illustrative_estimated_cost_usd": 0.3675,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {
+        "implementer:balanced": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 1.0,
+          "illustrative_estimated_cost_usd": 0.1965,
+          "recommendation": "keep"
+        },
+        "reviewer:reasoning": {
+          "runs": 2,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.171,
+          "recommendation": "keep"
+        }
+      },
+      "by_model_task": {},
+      "playtest": {
+        "total_runs": 0,
+        "illustrative_estimated_cost_usd": 0.0,
+        "by_role_tier": {},
+        "by_model_task": {}
+      },
+      "anomalies": {
+        "failed_events_count": 0,
+        "escalated_events_count": 0,
+        "untraced_failures": [],
+        "wrong_assumption_events": [
+          {
+            "project_id": "riotjam",
+            "feature_id": "m1-headless-combat-core",
+            "run_id": "m1-impl-001",
+            "role": "implementer",
+            "state": "IMPLEMENTING",
+            "actual_model": null,
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "Initial JsonParser held const std::string& to temporary oss.str(); fixed to std::string by value on first test run."
+            ],
+            "errors": []
+          }
+        ]
+      },
+      "project_id": "riotjam",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/RiotJam",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    },
+    {
+      "total_runs": 25,
+      "illustrative_estimated_cost_usd": 5.4285,
+      "cost_note": "Illustrative estimates only; non-billing.",
+      "by_role_tier": {
+        "implementer:balanced": {
+          "runs": 2,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.5,
+          "illustrative_estimated_cost_usd": 0.735,
+          "recommendation": "keep"
+        },
+        "implementer:frontier": {
+          "runs": 3,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "implementer:reasoning": {
+          "runs": 3,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "implementer:unknown": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "planner:balanced": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "planner:frontier": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "planner:reasoning": {
+          "runs": 4,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.5,
+          "illustrative_estimated_cost_usd": 1.737,
+          "recommendation": "up_tier"
+        },
+        "planner:unknown": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "reviewer:fast": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        },
+        "reviewer:frontier": {
+          "runs": 3,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 2.6175,
+          "recommendation": "keep"
+        },
+        "reviewer:reasoning": {
+          "runs": 4,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.339,
+          "recommendation": "keep"
+        },
+        "reviewer:unknown": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep"
+        }
+      },
+      "by_model_task": {
+        "composer:coding": {
+          "runs": 2,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.5,
+          "illustrative_estimated_cost_usd": 0.735,
+          "recommendation": "keep",
+          "model_id": "composer",
+          "task_type": "coding",
+          "last_run_at": "2026-11-28T19:00:00Z"
+        },
+        "composer:planning": {
+          "runs": 2,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.5,
+          "illustrative_estimated_cost_usd": 0.84,
+          "recommendation": "keep",
+          "model_id": "composer",
+          "task_type": "planning",
+          "last_run_at": "2026-11-28T18:30:00Z"
+        },
+        "composer:review": {
+          "runs": 2,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep",
+          "model_id": "composer",
+          "task_type": "review",
+          "last_run_at": "2026-11-28T19:05:00Z"
+        },
+        "grok-4.7-high:coding": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep",
+          "model_id": "grok-4.7-high",
+          "task_type": "coding",
+          "last_run_at": "2026-11-26T21:29:57Z"
+        },
+        "grok-4.7-high:planning": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 1.0,
+          "illustrative_estimated_cost_usd": 0.447,
+          "recommendation": "keep",
+          "model_id": "grok-4.7-high",
+          "task_type": "planning",
+          "last_run_at": "2026-11-26T21:18:30Z"
+        },
+        "grok-4.7-high:review": {
+          "runs": 1,
+          "pass_rate": 1.0,
+          "scope_compliance_rate": 1.0,
+          "wrong_assumption_rate": 0.0,
+          "illustrative_estimated_cost_usd": 0.0,
+          "recommendation": "keep",
+          "model_id": "grok-4.7-high",
+          "task_type": "review",
+          "last_run_at": "2026-11-26T21:44:26Z"
+        }
+      },
+      "playtest": {
+        "total_runs": 0,
+        "illustrative_estimated_cost_usd": 0.0,
+        "by_role_tier": {},
+        "by_model_task": {}
+      },
+      "anomalies": {
+        "failed_events_count": 0,
+        "escalated_events_count": 0,
+        "untraced_failures": [],
+        "wrong_assumption_events": [
+          {
+            "project_id": "misspellcasters",
+            "feature_id": "m4-prototype-playtest-fixes",
+            "run_id": "m4-plan-001",
+            "role": "planner",
+            "state": "SPEC_READY",
+            "actual_model": "grok-4.7-high",
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "AlphabetLedger::ClearHypothesis deletes the ledger key when a hypothesis is cleared. It does not: it sets status Unknown and clears trait_id, and ToRedactedJson still emits the key."
+            ],
+            "errors": []
+          },
+          {
+            "project_id": "misspellcasters",
+            "feature_id": "m5-v2-tuning-config-and-data",
+            "run_id": "m5-plan-001",
+            "role": "planner",
+            "state": "SPEC_READY",
+            "actual_model": "composer",
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "Brief requires immediate rewrite of onboarding_act0.json to v2; v1 file retained for simulation gate until m9."
+            ],
+            "errors": []
+          },
+          {
+            "project_id": "misspellcasters",
+            "feature_id": "m6-v2-compiler-and-aligner",
+            "run_id": "m6-impl-001",
+            "role": "implementer",
+            "state": "IMPLEMENTING",
+            "actual_model": "composer",
+            "wrong_assumptions_count": 1,
+            "wrong_assumptions": [
+              "letters.repeat_total array entries parsed as integers instead of pct until TuningConfig fix"
+            ],
+            "errors": []
+          }
+        ]
+      },
+      "project_id": "misspellcasters",
+      "repo_root": "/Users/tudorserban/Work/Separate/GameSeeds/misspellcasters",
+      "generated_at_utc": "2026-12-23T19:33:18Z"
+    }
+  ]
+}

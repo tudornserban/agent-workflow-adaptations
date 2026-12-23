@@ -23,6 +23,7 @@ from mcp.workspace_agent_mcp.vector_runtime import (
 )
 from workflow.config_loader import load_project_config
 from workflow.knowledge import query as kb_query_mod
+from workflow.knowledge.anomalies import harvest_repo_anomalies, harvest_workspace_anomalies
 from workflow.knowledge.episodic import (
     maybe_pull_and_replay,
     record_citations,
@@ -59,6 +60,7 @@ _KB_SYNC_ROLES = frozenset({"coordinator", "designer", "asset-planner", "creativ
 _KB_PROMOTE_MARK_ROLES = frozenset(
     {"coordinator", "designer", "planner", "asset-planner", "infra", "workflow-architect"}
 )
+_KB_HARVEST_ROLES = frozenset({"coordinator", "designer", "planner", "reviewer", "infra", "workflow-architect"})
 _SCOPE_TOKEN_ROLES = frozenset({"coordinator"})
 _ROUTE_SYNC_ROLES = frozenset({"coordinator", "workflow-architect", "planner"})
 _DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
@@ -1265,6 +1267,33 @@ class WorkspaceAgentHandlers:
         except (ValueError, PermissionError) as exc:
             return json.dumps({"ok": False, "error": str(exc)})
 
+    def kb_harvest_anomalies(
+        self,
+        agent_role: str,
+        project_relative: str = "",
+        workspace_wide: bool = False,
+        dry_run: bool = False,
+    ) -> str:
+        if agent_role not in _KB_HARVEST_ROLES:
+            return json.dumps({"ok": False, "error": f"role not allowed for kb_harvest_anomalies: {agent_role}"})
+        try:
+            if workspace_wide or not project_relative.strip():
+                res = harvest_workspace_anomalies(
+                    self.workspace_root,
+                    self.kb_dir,
+                    workflow_root=self.workflow_root,
+                    dry_run=bool(dry_run),
+                )
+            else:
+                repo = self._project_root(project_relative)
+                if repo is None:
+                    return json.dumps({"ok": False, "error": f"invalid project_relative: {project_relative}"})
+                cfg = load_project_config(repo, workflow_root=self.workflow_root)
+                res = harvest_repo_anomalies(repo, self.kb_dir, config=cfg, dry_run=bool(dry_run))
+            return json.dumps({"ok": True, "result": res}, indent=2)
+        except (ValueError, PermissionError, OSError) as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
     def route_select_model(
         self,
         agent_role: str,
@@ -1437,6 +1466,7 @@ def create_mcp_server() -> Any:
     server.tool()(handlers.kb_promote_draft)
     server.tool()(handlers.kb_promote_mark)
     server.tool()(handlers.kb_mint_scope_token)
+    server.tool()(handlers.kb_harvest_anomalies)
 
     # Model Routing & Periodic Eval Tools (5)
     server.tool()(handlers.route_select_model)

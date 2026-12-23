@@ -26,6 +26,7 @@ All queries enforce `workflow/policies/access-policy.yaml:roles.<role>.knowledge
 
 ## Episodic Memory & Promotion-to-Git
 - **Capture runtime learnings:** Use `kb_note_write` (`workflow/cli.py kb note write`) with kind `gotcha`, `debugging_lesson`, `decision_candidate`, `interface_note`, `asset_note`, or `failure_postmortem`. Notes are stored in `.workflow-kb/episodic.jsonl` and immediately searchable as `[EPISODIC — unverified]` with TTL (30d default, 60d for `failure_postmortem`/`decision_candidate`).
+- **Harvest stranded anomalies:** Run `kb_harvest_anomalies` (`workflow/cli.py kb harvest-anomalies [--workspace] [--dry-run]`) to idempotently ingest `wrong_assumptions`, telemetry `errors`, and `events.jsonl` `fail`/`ESCALATED` entries into `debugging_lesson`/`failure_postmortem` notes deduplicated by `anomaly_key:<hash>`.
 - **Retract stale/wrong notes:** `kb_note_retract` (original author or `coordinator`/`designer`/`workflow-architect`).
 - **Promote to canonical Git docs:**
   - Review `episodic_promotion_summary` emitted on `FEATURE_READY` / `ESCALATED` FSM transitions or inspect `kb_promote_queue` (`workflow/cli.py kb promote list`).

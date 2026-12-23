@@ -17,8 +17,10 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from workflow.config_loader import load_project_config
+from workflow.knowledge.anomalies import capture_fsm_failure_note
 from workflow.knowledge.promotion import build_feature_promotion_summary
-from workflow.knowledge.schema import resolve_kb_dir
+from workflow.knowledge.schema import kb_paths, resolve_kb_dir
+from workflow.knowledge.sync import list_episodic_log_paths
 from workflow.playtest.runner import run_aspect1_verify
 from workflow.tools.validate_handoff import validate_payload
 
@@ -250,6 +252,55 @@ def _validate_handoff_if_present(handoff_path: Path | None, config: dict[str, An
         if errs:
             raise ValueError(f"Handoff validation failed ({handoff_path}): " + "; ".join(errs))
     return payload
+
+
+def _maybe_capture_failure_note(
+    repo: Path,
+    cfg: dict[str, Any],
+    feature_id: str,
+    *,
+    kb_dir: Path | None,
+    at: str,
+    from_state: str,
+    to_state: str,
+    reason: str,
+    state_doc: dict[str, Any],
+    event_doc: dict[str, Any],
+) -> None:
+    """Fail-open capture of an episodic failure_postmortem when a KB is active or explicit."""
+    km_cfg = cfg.get("knowledge_memory") or {}
+    if km_cfg.get("enabled") is False:
+        return
+    try:
+        wf_meta = (cfg.get("_meta") or {}).get("workflow_root")
+        resolved_kb_dir = resolve_kb_dir(
+            repo_root=repo,
+            workflow_root=Path(wf_meta) if wf_meta else None,
+            explicit_kb_dir=kb_dir,
+        )
+        paths = kb_paths(resolved_kb_dir)
+        kb_exists = paths["db_path"].is_file() or bool(list_episodic_log_paths(resolved_kb_dir))
+        if not kb_exists:
+            return
+        project_id = str(cfg.get("project_id") or repo.name.lower())
+        note = capture_fsm_failure_note(
+            resolved_kb_dir,
+            config=cfg,
+            project_id=project_id,
+            feature_id=feature_id,
+            at=at,
+            from_state=from_state,
+            to_state=to_state,
+            reason=reason,
+            debug_retry_count=int(state_doc.get("debug_retry_count", 0)),
+            review_fail_count=int(state_doc.get("review_fail_count", 0)),
+            module_id=state_doc.get("module_id"),
+        )
+    except (OSError, ValueError, sqlite3.Error):
+        return
+    if note is not None:
+        state_doc["captured_failure_note_id"] = note["note_id"]
+        event_doc["captured_failure_note_id"] = note["note_id"]
 
 
 def _maybe_attach_promotion_summary(
@@ -505,6 +556,18 @@ def fail_feature(
         feature_id,
         kb_dir=kb_dir,
         require_candidate_or_postmortem=(nxt != "ESCALATED"),
+        state_doc=state_doc,
+        event_doc=event_doc,
+    )
+    _maybe_capture_failure_note(
+        repo,
+        cfg,
+        feature_id,
+        kb_dir=kb_dir,
+        at=now,
+        from_state=cur,
+        to_state=nxt,
+        reason=reason,
         state_doc=state_doc,
         event_doc=event_doc,
     )

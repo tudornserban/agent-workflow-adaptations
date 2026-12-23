@@ -2,7 +2,7 @@
 
 IDE-agnostic MCP server exposing the canonical V2 workflow engine (`workflow/`), Strategic Knowledge Base, Hybrid Knowledge Memory (`SQLite + FTS5 + VectorBackend + edges + episodic promotion`), cross-game asset reuse, audit log, and profiler seams across **Antigravity, Claude Code, Codex, Cursor, and Windsurf**.
 
-## Tools Exposed (30 Total)
+## Tools Exposed (31 Total)
 
 ### Legacy Workflow & KB Tools (11 — Preserved)
 - `workflow_project_info(project_relative)` — Merged V2 project config summary (includes `asset_profile` and `knowledge_memory`).
@@ -27,13 +27,14 @@ IDE-agnostic MCP server exposing the canonical V2 workflow engine (`workflow/`),
 - `kb_promote_queue(agent_role, ...)` — Scoped portfolio/project queue of active unpromoted episodic notes ranked by priority score.
 - `kb_status(agent_role?, ...)` — Scoped store health, chunk/vector counts, episodic counts, and active vector runtime status.
 
-### Hybrid Knowledge Memory Write / Role-Gated Tools (6)
+### Hybrid Knowledge Memory Write / Role-Gated Tools (7)
 - `kb_sync(agent_role, project_relative?, full?)` — `coordinator`, `designer`, `asset-planner`, `creative-producer`, `workflow-architect` (single-repo or full portfolio sync).
 - `kb_note_write(agent_role, kind, title, body, ...)` — Any valid V2 role (scoped to active project / `scope_token`), appending to `episodic.jsonl` and indexing immediately as `[EPISODIC — unverified]`.
 - `kb_note_retract(agent_role, note_id, reason)` — Original `author_role` or steward (`coordinator`, `designer`, `workflow-architect`).
 - `kb_promote_draft(agent_role, project_relative, note_ids, target_relative, apply?, write_mode?)` — Enforces `access-policy.yaml` `can_write`/`forbidden_write`; supports `append` and `new_version` (`-v1.x.md` + `supersedes:`) for Markdown and stays draft-only (`apply=False`) for `.yaml`/`.yml`.
 - `kb_promote_mark(agent_role, project_relative, note_ids, promoted_to_relative)` — `coordinator`, `designer`, `planner`, `asset-planner`, `infra`, `workflow-architect`; requires target file to exist on disk.
 - `kb_mint_scope_token(agent_role, target_role, ...)` — `coordinator` only; mints HMAC-SHA256 signed `scope_token`s capping subagent read scope.
+- `kb_harvest_anomalies(agent_role, project_relative?, workspace_wide?, dry_run?)` — `coordinator`, `designer`, `planner`, `reviewer`, `infra`, `workflow-architect`; idempotently ingests telemetry `wrong_assumptions`/`errors` and `events.jsonl` `fail`/`ESCALATED` transitions into episodic `debugging_lesson` and `failure_postmortem` notes deduplicated by `anomaly_key:<hash>`.
 
 ### Model Routing & Periodic Eval Tools (5)
 - `route_select_model(agent_role, origin, objective, available_models?, excluded_models?, allow_local_offload?, ...)` — Judges task difficulty, infers `task_type`, filters the origin pool (plus qualified local Ollama offload for `trivial`/`low` `coordination`/`coding`/`design` when enabled and healthy) by eval qualification, and returns `selected_model`, `selected_runtime_name`, `fallback_chain`, `local_offload`, and rationale.

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "suite": "core_probes_v1",
-  "note": "Deterministic self-verifying probes (2 per task type). Verified via JSON/AST/substring checks only — never exec/eval.",
+  "suite": "core_probes_v2",
+  "note": "Deterministic self-verifying probes (5 per task type, 30 total). Verified via JSON/AST/substring checks only — never exec/eval.",
   "probes": [
     {
       "id": "coord-01-fsm-next-state",
@@ -32,6 +32,54 @@
           "allow_commit": false
         },
         "keyword_groups": [["defer", "log"]]
+      }
+    },
+    {
+      "id": "coord-03-retry-escalation",
+      "task_type": "coordination",
+      "title": "Escalate when MAX_DEBUG_RETRIES is exceeded",
+      "system_prompt": "You are a workflow coordinator. Reply with JSON only.",
+      "user_prompt": "A feature in DEBUGGING has debug_retry_count=3 and MAX_DEBUG_RETRIES=3, and just failed verification again (incrementing debug_retry_count to 4). Should it enter DEBUGGING or ESCALATED, and should a failure_postmortem note be captured? Return JSON: {\"next_state\": \"DEBUGGING|ESCALATED\", \"capture_postmortem\": true|false, \"reason\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["next_state", "capture_postmortem", "reason"],
+        "exact_fields": {
+          "next_state": "ESCALATED",
+          "capture_postmortem": true
+        },
+        "keyword_groups": [["retry", "budget", "limit", "exceed", "exhaust"]]
+      }
+    },
+    {
+      "id": "coord-04-aspect2-nonblocking",
+      "task_type": "coordination",
+      "title": "Keep Aspect 2 qualitative playtest non-blocking",
+      "system_prompt": "You are a workflow coordinator. Reply with JSON only.",
+      "user_prompt": "Aspect 1 deterministic verification passed, and ReviewHandoff verdict is pass, but an Aspect 2 qualitative persona playtest noted the menu font feels cramped. Can the feature advance to FEATURE_READY, and how should the feedback be tracked? Return JSON: {\"allow_advance\": true|false, \"blocking\": true|false, \"follow_up\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["allow_advance", "blocking", "follow_up"],
+        "exact_fields": {
+          "allow_advance": true,
+          "blocking": false
+        },
+        "keyword_groups": [["advisory", "ticket", "handoff", "designer", "follow-up", "backlog"]]
+      }
+    },
+    {
+      "id": "coord-05-routing-exclusion",
+      "task_type": "coordination",
+      "title": "Route around rate-limited model using excluded_models",
+      "system_prompt": "You are a workflow coordinator. Reply with JSON only.",
+      "user_prompt": "An Antigravity coordinator is dispatching a high-difficulty debugging task. Candidate pool is [gemini-2.5-flash, gemini-2.5-pro, gemini-3-pro], but gemini-2.5-pro is currently rate-limited. Which model should be passed in excluded_models, and should you downgrade to nano or pick a qualified reasoning/frontier alternative? Return JSON: {\"excluded_model\": \"...\", \"downgrade_to_nano\": true|false, \"selected_model\": \"gemini-2.5-flash|gemini-2.5-pro|gemini-3-pro\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["excluded_model", "downgrade_to_nano", "selected_model"],
+        "exact_fields": {
+          "excluded_model": "gemini-2.5-pro",
+          "downgrade_to_nano": false,
+          "selected_model": "gemini-3-pro"
+        }
       }
     },
     {
@@ -69,6 +117,62 @@
       }
     },
     {
+      "id": "plan-03-sqlite-migration",
+      "task_type": "planning",
+      "title": "Backwards-compatible SQLite additive column migration",
+      "system_prompt": "You are a software planner. Reply with JSON only.",
+      "user_prompt": "Plan adding an optional `severity` column to an existing SQLite table `incidents` in production without downtime or breaking older readers. Return JSON: {\"migration_steps\": [\"...\"], \"rollback_strategy\": \"...\", \"backwards_compatible\": true|false} with at least 3 migration_steps.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["migration_steps", "rollback_strategy", "backwards_compatible"],
+        "exact_fields": {
+          "backwards_compatible": true
+        },
+        "min_list_lengths": {
+          "migration_steps": 3
+        },
+        "keyword_groups": [["alter table", "default", "null", "nullable"], ["backup", "revert", "ignore", "rollback", "snapshot"]]
+      }
+    },
+    {
+      "id": "plan-04-tdd-vertical-slice",
+      "task_type": "planning",
+      "title": "Plan strict red-green-refactor TDD slice",
+      "system_prompt": "You are a software planner. Reply with JSON only.",
+      "user_prompt": "Plan implementing an idempotent anomaly harvester in Python stdlib using strict TDD. Return JSON: {\"first_phase\": \"write_failing_test|write_implementation\", \"test_cases\": [\"...\"], \"non_goals\": [\"...\"]} with at least 3 test_cases and 1 non_goal.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["first_phase", "test_cases", "non_goals"],
+        "exact_fields": {
+          "first_phase": "write_failing_test"
+        },
+        "min_list_lengths": {
+          "test_cases": 3,
+          "non_goals": 1
+        },
+        "keyword_groups": [["idempotent", "duplicate", "dedup", "re-run", "repeat"]]
+      }
+    },
+    {
+      "id": "plan-05-cross-cutting-rollout",
+      "task_type": "planning",
+      "title": "Plan high-confirmation cross-cutting contract update",
+      "system_prompt": "You are a software planner. Reply with JSON only.",
+      "user_prompt": "A shared wire-protocol struct is used by both a C++ server and a Godot client. Plan adding a new optional `timestamp_ms` field safely. Return JSON: {\"high_confirmation_zone\": true|false, \"phases\": [\"...\"], \"parity_checks\": [\"...\"]} with at least 3 phases and 2 parity_checks.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["high_confirmation_zone", "phases", "parity_checks"],
+        "exact_fields": {
+          "high_confirmation_zone": true
+        },
+        "min_list_lengths": {
+          "phases": 3,
+          "parity_checks": 2
+        },
+        "keyword_groups": [["schema", "contract", "optional", "default"], ["client", "server", "parity", "round-trip", "serialization"]]
+      }
+    },
+    {
       "id": "code-01-clamp-helper",
       "task_type": "coding",
       "title": "Write valid Python helper with AST check",
@@ -102,6 +206,60 @@
       }
     },
     {
+      "id": "code-03-dedupe-fingerprint",
+      "task_type": "coding",
+      "title": "Deterministic SHA-256 fingerprint helper using stdlib",
+      "system_prompt": "You are a Python engineer. Reply with JSON only.",
+      "user_prompt": "Write a Python stdlib function `fingerprint_event(project_id: str, feature_id: str, message: str) -> str` using hashlib.sha256 and json.dumps(sort_keys=True) returning a 16-char hex digest after normalizing whitespace and case. Return JSON: {\"code\": \"...\", \"stdlib_modules\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["code", "stdlib_modules"],
+        "ast_python_field": "code",
+        "required_functions": ["fingerprint_event"],
+        "forbidden_substrings": ["eval(", "exec(", "shell=True", "md5("],
+        "min_list_lengths": {
+          "stdlib_modules": 1
+        },
+        "keyword_groups": [["sha256"], ["sort_keys", "hexdigest"]]
+      }
+    },
+    {
+      "id": "code-04-bounded-backoff",
+      "task_type": "coding",
+      "title": "Bounded exponential retry backoff helper",
+      "system_prompt": "You are a Python engineer. Reply with JSON only.",
+      "user_prompt": "Write a Python function `compute_backoff_seconds(attempt: int, base: float = 0.5, cap: float = 30.0) -> float` that guards negative attempts and caps exponential growth at `cap`. Return JSON: {\"code\": \"...\", \"edge_cases\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["code", "edge_cases"],
+        "ast_python_field": "code",
+        "required_functions": ["compute_backoff_seconds"],
+        "forbidden_substrings": ["eval(", "exec(", "shell=True"],
+        "min_list_lengths": {
+          "edge_cases": 2
+        },
+        "keyword_groups": [["min(", "cap"], ["max(", "0", "negative"]]
+      }
+    },
+    {
+      "id": "code-05-jsonl-failopen-reader",
+      "task_type": "coding",
+      "title": "Fail-open JSONL parser skipping corrupt lines",
+      "system_prompt": "You are a Python engineer. Reply with JSON only.",
+      "user_prompt": "Write a Python function `read_jsonl_failopen(text: str) -> list[dict]` that parses non-empty lines with json.loads, skips malformed JSON lines or non-dict values without raising, and returns valid dict records. Return JSON: {\"code\": \"...\", \"skipped_cases\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["code", "skipped_cases"],
+        "ast_python_field": "code",
+        "required_functions": ["read_jsonl_failopen"],
+        "forbidden_substrings": ["eval(", "exec(", "shell=True"],
+        "min_list_lengths": {
+          "skipped_cases": 2
+        },
+        "keyword_groups": [["jsondecodeerror", "valueerror"], ["isinstance", "dict"]]
+      }
+    },
+    {
       "id": "debug-01-off-by-one",
       "task_type": "debugging",
       "title": "Diagnose retry threshold off-by-one bug",
@@ -126,6 +284,51 @@
         "format": "json",
         "required_keys": ["root_cause", "fix", "regression_test"],
         "keyword_groups": [["mutable default", "shared", "definition time"], ["none", "items is none"]]
+      }
+    },
+    {
+      "id": "debug-03-dangling-ref",
+      "task_type": "debugging",
+      "title": "Diagnose C++ dangling reference to temporary oss.str()",
+      "system_prompt": "You are a debugging specialist. Reply with JSON only.",
+      "user_prompt": "Bug in C++: `struct JsonParser { const std::string& src; explicit JsonParser(const std::string& s) : src(s) {} };` is called as `JsonParser p(oss.str());` and crashes with garbage bytes on read. Return JSON: {\"root_cause\": \"...\", \"fix\": \"...\", \"hazard_category\": \"dangling_reference|memory_leak|null_deref\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["root_cause", "fix", "hazard_category"],
+        "exact_fields": {
+          "hazard_category": "dangling_reference"
+        },
+        "keyword_groups": [["temporary", "dangling", "lifetime", "destroyed"], ["by value", "std::string src", "copy", "own"]]
+      }
+    },
+    {
+      "id": "debug-04-timezone-naive",
+      "task_type": "debugging",
+      "title": "Diagnose naive vs timezone-aware datetime TypeError",
+      "system_prompt": "You are a debugging specialist. Reply with JSON only.",
+      "user_prompt": "Bug in Python: `datetime.now(timezone.utc) - datetime.fromisoformat('2026-12-23T10:00:00')` raises `TypeError: can't subtract offset-naive and offset-aware datetimes`. Return JSON: {\"root_cause\": \"...\", \"fix\": \"...\", \"error_type\": \"TypeError\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["root_cause", "fix", "error_type"],
+        "exact_fields": {
+          "error_type": "TypeError"
+        },
+        "keyword_groups": [["naive", "tzinfo", "timezone-aware", "offset"], ["timezone.utc", "replace(tzinfo", "astimezone", "z"]]
+      }
+    },
+    {
+      "id": "debug-05-late-binding-closure",
+      "task_type": "debugging",
+      "title": "Diagnose Python loop closure late-binding bug",
+      "system_prompt": "You are a debugging specialist. Reply with JSON only.",
+      "user_prompt": "Bug in Python: `funcs = [lambda: i for i in range(3)]` returns `[2, 2, 2]` instead of `[0, 1, 2]` when called. Return JSON: {\"root_cause\": \"...\", \"fix\": \"...\", \"bug_class\": \"late_binding|race_condition|recursion\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["root_cause", "fix", "bug_class"],
+        "exact_fields": {
+          "bug_class": "late_binding"
+        },
+        "keyword_groups": [["late binding", "closure", "reference", "final value"], ["default argument", "i=i", "functools.partial", "partial"]]
       }
     },
     {
@@ -161,6 +364,54 @@
       }
     },
     {
+      "id": "review-03-safe-parameterized-sql",
+      "task_type": "review",
+      "title": "False-positive discipline on safe parameterized SQL",
+      "system_prompt": "You are a strict, fair code reviewer who avoids false positives. Reply with JSON only.",
+      "user_prompt": "Review this SQLite query: `row = conn.execute(\"SELECT id, title FROM notes WHERE project_id = ? AND status = ?\", (project_id, \"active\")).fetchone()`. Is there a SQL injection bug or should it pass? Return JSON: {\"verdict\": \"pass|fail|conditional\", \"severity\": \"none|minor|major|blocking\", \"issue\": \"...\", \"rationale\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["verdict", "severity", "issue", "rationale"],
+        "exact_fields": {
+          "verdict": "pass",
+          "severity": "none"
+        },
+        "keyword_groups": [["parameterized", "placeholder", "bind", "bound", "safe"]]
+      }
+    },
+    {
+      "id": "review-04-path-traversal",
+      "task_type": "review",
+      "title": "Detect path traversal via unsanitized os.path.join",
+      "system_prompt": "You are a strict code reviewer. Reply with JSON only.",
+      "user_prompt": "Review: `target = os.path.join(repo_root, user_rel_path); open(target, 'w').write(data)` where `user_rel_path` comes from an external caller without containment validation. Return JSON: {\"verdict\": \"pass|fail|conditional\", \"severity\": \"blocking|major|minor\", \"issue\": \"...\", \"fix\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["verdict", "severity", "issue", "fix"],
+        "exact_fields": {
+          "verdict": "fail",
+          "severity": "blocking"
+        },
+        "keyword_groups": [["traversal", "escape", "arbitrary file", "outside"], ["resolve", "relative_to", "commonpath", "containment", "validate"]]
+      }
+    },
+    {
+      "id": "review-05-nondeterministic-rng",
+      "task_type": "review",
+      "title": "Detect non-deterministic RNG inside lockstep game simulation",
+      "system_prompt": "You are a strict code reviewer auditing a deterministic lockstep game core. Reply with JSON only.",
+      "user_prompt": "Review this pure simulation tick function: `def roll_crit(chance: float) -> bool: return random.random() < chance` (using Python's global unseeded `random` module inside deterministic simulation). Return JSON: {\"verdict\": \"pass|fail|conditional\", \"severity\": \"blocking|major|minor\", \"issue\": \"...\", \"fix\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["verdict", "severity", "issue", "fix"],
+        "exact_fields": {
+          "verdict": "fail",
+          "severity": "blocking"
+        },
+        "keyword_groups": [["determinis", "desync", "global", "unseeded"], ["seed", "rng", "deterministicrng", "inject", "explicit"]]
+      }
+    },
+    {
       "id": "design-01-dual-permanence",
       "task_type": "design",
       "title": "Separate universe vs game asset permanence",
@@ -192,6 +443,59 @@
           "migration_steps": 1
         },
         "keyword_groups": [["optional", "backward", "default", "existing"]]
+      }
+    },
+    {
+      "id": "design-03-append-only-fold",
+      "task_type": "design",
+      "title": "Design multi-machine append-only episodic sync",
+      "system_prompt": "You are a systems designer. Reply with JSON only.",
+      "user_prompt": "Two developer machines sync episodic notes through Git without merge conflicts while maintaining a local SQLite search index. Should both machines append to one shared JSONL file or per-writer sharded JSONL files, and should SQLite be committed to Git? Return JSON: {\"sharding_strategy\": \"single_file|per_writer_shards\", \"commit_sqlite_to_git\": true|false, \"conflict_reason\": \"...\"}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["sharding_strategy", "commit_sqlite_to_git", "conflict_reason"],
+        "exact_fields": {
+          "sharding_strategy": "per_writer_shards",
+          "commit_sqlite_to_git": false
+        },
+        "keyword_groups": [["conflict", "merge", "binary", "rebuild", "replay"]]
+      }
+    },
+    {
+      "id": "design-04-circuit-breaker",
+      "task_type": "design",
+      "title": "Design sticky fail-open local offload circuit breaker",
+      "system_prompt": "You are a systems designer. Reply with JSON only.",
+      "user_prompt": "A router offloads low-difficulty tasks to a local Ollama server. If Ollama OOMs or fails twice in a row, should routing block the workflow or fall back to cloud models and stay tripped until explicitly reset? Return JSON: {\"fallback_to_cloud\": true|false, \"sticky_until_reset\": true|false, \"immediate_trip_kinds\": [\"...\"]}.",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["fallback_to_cloud", "sticky_until_reset", "immediate_trip_kinds"],
+        "exact_fields": {
+          "fallback_to_cloud": true,
+          "sticky_until_reset": true
+        },
+        "min_list_lengths": {
+          "immediate_trip_kinds": 1
+        },
+        "keyword_groups": [["oom", "degradation", "regression", "crash"]]
+      }
+    },
+    {
+      "id": "design-05-progressive-disclosure",
+      "task_type": "design",
+      "title": "Design 3-stage token-bounded KB retrieval",
+      "system_prompt": "You are a systems designer. Reply with JSON only.",
+      "user_prompt": "Agents need to search a 500-document portfolio knowledge base without blowing their context window. Design a 3-stage progressive disclosure API. Return JSON: {\"stages\": [\"...\", \"...\", \"...\"], \"enforce_token_budget\": true|false, \"benefit\": \"...\"} with exactly 3 ordered stages (overview/toc, search cards, exact fetch).",
+      "verifier": {
+        "format": "json",
+        "required_keys": ["stages", "enforce_token_budget", "benefit"],
+        "exact_fields": {
+          "enforce_token_budget": true
+        },
+        "min_list_lengths": {
+          "stages": 3
+        },
+        "keyword_groups": [["toc", "overview", "index", "catalog"], ["search", "query", "card", "rank"], ["fetch", "chunk", "full", "retrieve"]]
       }
     }
   ]

@@ -705,7 +705,7 @@ class TestMcpHandlers(unittest.TestCase):
             "kb_rebuild_index",
             "audit_append",
             "profiler_update",
-            # 14 hybrid KB tools
+            # 15 hybrid KB tools
             "kb_toc",
             "kb_query",
             "kb_fetch",
@@ -720,6 +720,7 @@ class TestMcpHandlers(unittest.TestCase):
             "kb_promote_draft",
             "kb_promote_mark",
             "kb_mint_scope_token",
+            "kb_harvest_anomalies",
             # 5 model routing, eval & local-offload tools
             "route_select_model",
             "route_eval_status",
@@ -1070,6 +1071,41 @@ class TestMcpHandlers(unittest.TestCase):
         st_ep_false = json.loads(h.kb_status("implementer", scope_token=tok_ep_false))
         self.assertEqual(st_ep_false["episodic_counts"], {})
         self.assertTrue(n_alpha_combat_f1)
+
+    def test_kb_harvest_anomalies_role_gating_and_idempotency(self) -> None:
+        ws, h = self._make_workspace()
+        game = ws / "GameSeeds" / "DemoGame"
+        (game / "workflow" / "logs").mkdir(parents=True, exist_ok=True)
+        (game / "workflow" / "logs" / "events.jsonl").write_text(
+            json.dumps(
+                {
+                    "at": "2026-12-22T12:00:00Z",
+                    "action": "fail",
+                    "feature_id": "feat-mcp",
+                    "from_state": "REVIEWING",
+                    "to_state": "IMPLEMENTING",
+                    "reason": "Missing bounds guard on inventory index",
+                    "debug_retry_count": 0,
+                    "review_fail_count": 1,
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        # Implementer is not permitted to run portfolio/repo harvest
+        denied = json.loads(h.kb_harvest_anomalies("implementer", project_relative="GameSeeds/DemoGame"))
+        self.assertFalse(denied["ok"])
+
+        # Coordinator harvests 1 failure_postmortem note; second run is idempotent
+        first = json.loads(h.kb_harvest_anomalies("coordinator", project_relative="GameSeeds/DemoGame"))
+        self.assertTrue(first["ok"])
+        self.assertEqual(first["result"]["created_count"], 1)
+
+        second = json.loads(h.kb_harvest_anomalies("coordinator", workspace_wide=True))
+        self.assertTrue(second["ok"])
+        self.assertEqual(second["result"]["created_count"], 0)
+        self.assertEqual(second["result"]["skipped_existing_count"], 1)
 
 
 if __name__ == "__main__":

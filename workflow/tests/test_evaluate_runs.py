@@ -144,6 +144,95 @@ class TestEvaluateRuns(unittest.TestCase):
             self.assertIn("gpt-5.3-codex:review", bmt)
             self.assertEqual(bmt["gpt-5.3-codex:review"]["last_run_at"], "2026-11-26T10:01:00Z")
 
+    def test_separates_playtest_telemetry_and_audits_untraced_events_failures(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            game = ws / "GameSeeds" / "MixedGame"
+            (game / "workflow").mkdir(parents=True)
+            (game / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: mixed\nproject_name: MixedGame\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            # 1 engineering run with a wrong assumption
+            eng_path = game / "specs" / "f1" / "telemetry-v1.json"
+            _write_run(
+                eng_path,
+                "implementer",
+                "fast",
+                "success",
+                wrong=1,
+                actual_model="gemini-2.5-flash",
+            )
+            eng_doc = json.loads(eng_path.read_text(encoding="utf-8"))
+            eng_doc["wrong_assumptions"] = ["Forgot to clamp negative velocity before step."]
+            eng_path.write_text(json.dumps(eng_doc), encoding="utf-8")
+
+            # 10 Aspect 1 playtest runs under workflow/logs/playtest -> must NOT pollute implementer:fast
+            for i in range(10):
+                _write_run(
+                    game / "workflow" / "logs" / "playtest" / f"pt-a1-20261223-{i:02d}-telemetry.json",
+                    "implementer",
+                    "fast",
+                    "success",
+                    state="VERIFYING",
+                )
+
+            # Repo with ZERO telemetry files but 2 review failures in events.jsonl
+            silent = ws / "GameSeeds" / "SilentFailGame"
+            (silent / "workflow" / "logs").mkdir(parents=True)
+            (silent / "workflow" / "project.yaml").write_text(
+                "schema_version: 2\nproject_id: silentfail\nproject_name: SilentFailGame\nproject_type: game\n",
+                encoding="utf-8",
+            )
+            events = [
+                {
+                    "at": "2026-12-20T10:00:00Z",
+                    "action": "fail",
+                    "feature_id": "shop_core",
+                    "from_state": "REVIEWING",
+                    "to_state": "IMPLEMENTING",
+                    "reason": "Review reproduced unnormalized catalog keys",
+                    "debug_retry_count": 0,
+                    "review_fail_count": 1,
+                },
+                {
+                    "at": "2026-12-20T11:00:00Z",
+                    "action": "fail",
+                    "feature_id": "shop_core",
+                    "from_state": "DEBUGGING",
+                    "to_state": "ESCALATED",
+                    "reason": "Retry budget exhausted on crash",
+                    "debug_retry_count": 4,
+                    "review_fail_count": 1,
+                },
+            ]
+            (silent / "workflow" / "logs" / "events.jsonl").write_text(
+                "\n".join(json.dumps(e) for e in events) + "\n",
+                encoding="utf-8",
+            )
+
+            cfg = load_project_config(game, workflow_root=WORKFLOW_ROOT)
+            rep = evaluate_repo(game, config=cfg)
+            self.assertEqual(rep["total_runs"], 1)
+            self.assertEqual(rep["by_role_tier"]["implementer:fast"]["runs"], 1)
+            self.assertEqual(rep["by_role_tier"]["implementer:fast"]["recommendation"], "keep")
+            self.assertEqual(rep["playtest"]["total_runs"], 10)
+            self.assertEqual(rep["playtest"]["by_role_tier"]["implementer:fast"]["runs"], 10)
+            self.assertEqual(len(rep["anomalies"]["wrong_assumption_events"]), 1)
+            self.assertEqual(
+                rep["anomalies"]["wrong_assumption_events"][0]["wrong_assumptions"],
+                ["Forgot to clamp negative velocity before step."],
+            )
+
+            portfolio = evaluate_workspace(ws, workflow_root=WORKFLOW_ROOT)
+            self.assertEqual(portfolio["total_runs"], 1)
+            self.assertEqual(portfolio["playtest"]["total_runs"], 10)
+            self.assertEqual(portfolio["anomalies"]["failed_events_count"], 2)
+            self.assertEqual(portfolio["anomalies"]["escalated_events_count"], 1)
+            self.assertEqual(len(portfolio["anomalies"]["untraced_failures"]), 2)
+            repo_ids = {r["project_id"] for r in portfolio["repos"]}
+            self.assertIn("silentfail", repo_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

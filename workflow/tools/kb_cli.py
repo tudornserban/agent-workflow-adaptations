@@ -13,6 +13,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from workflow.config_loader import discover_workflow_root, load_project_config
+from workflow.knowledge.anomalies import harvest_repo_anomalies, harvest_workspace_anomalies
 from workflow.knowledge.episodic import (
     VALID_NOTE_KINDS,
     gc_expired,
@@ -483,6 +484,23 @@ def _cmd_check_reuse(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str,
         conn.close()
 
 
+def _cmd_harvest_anomalies(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
+    if args.workspace:
+        ws_root = ctx["ws_root"] or ctx["wf_root"].parent
+        return harvest_workspace_anomalies(
+            ws_root,
+            ctx["kb_dir"],
+            workflow_root=ctx["wf_root"],
+            dry_run=bool(args.dry_run),
+        )
+    return harvest_repo_anomalies(
+        ctx["repo_root"],
+        ctx["kb_dir"],
+        config=ctx["cfg"],
+        dry_run=bool(args.dry_run),
+    )
+
+
 def _cmd_gc(args: argparse.Namespace, ctx: dict[str, Any]) -> dict[str, Any]:
     return gc_expired(ctx["kb_dir"])
 
@@ -763,6 +781,16 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_sst = sync_sub.add_parser("status", parents=[leaf_common], help="Show sharded episodic Git sync status")
     p_sst.set_defaults(handler=_cmd_sync_status)
+
+    # harvest-anomalies
+    p_ha = subparsers.add_parser(
+        "harvest-anomalies",
+        parents=[leaf_common],
+        help="Idempotently ingest wrong_assumptions and FSM failures into episodic notes",
+    )
+    p_ha.add_argument("--workspace", action="store_true", help="Harvest across all portfolio repos under workspace_root")
+    p_ha.add_argument("--dry-run", action="store_true", help="Preview anomaly candidates without writing notes")
+    p_ha.set_defaults(handler=_cmd_harvest_anomalies)
 
     # gc
     p_gc = subparsers.add_parser("gc", parents=[leaf_common], help="Expire TTL-lapsed episodic notes")

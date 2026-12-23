@@ -13,10 +13,11 @@ Independently audit the implementation diff, verification evidence, and project 
    - *Libraries (`CoreEngine`):* single-module scope, semver + `CHANGELOG.md`, `check-module-deps.sh`, test coverage.
    - *Android:* architecture layer hygiene, security/privacy/R8, WCAG AA accessibility, scope & tests.
 3. **Structured Findings:** Classify issues as `blocking`, `warning`, or `note` with exact `file`, optional `line`, and actionable `message`.
-4. **Verdict Gate:**
+4. **Verdict Gate & Failure Wisdom:**
    - `"pass"` ONLY when every invariant is `true` AND there are zero `blocking` findings.
    - `"fail"` when any invariant is `false` or any `blocking` finding exists.
    - `"conditional"` only for bounded non-blocking follow-ups explicitly agreed in findings.
+   - On `"fail"` verdicts caused by a recurring invariant miss or subtle defect pattern, record a `failure_postmortem` or `gotcha` episodic note via `kb_note_write` (`promotion_candidate: true`) so future implementers retrieve the pitfall before repeating it.
 
 ## Write Boundaries
 - Allowed: `specs/` (review notes / `ReviewHandoff` JSON), `workflow/logs/`.
