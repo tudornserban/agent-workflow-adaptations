@@ -144,6 +144,7 @@
     "preference_citations": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
-    }
+    },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" }
   }
 }

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/art-direction-handoff.schema.json",
+  "title": "ArtDirectionHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "directive_type",
+    "target_milestone",
+    "affected_asset_classes",
+    "from_role",
+    "to_role",
+    "created_at"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "ArtDirectionHandoff" },
+    "schema_version": { "const": 2 },
+    "directive_type": {
+      "type": "string",
+      "enum": ["style_lock", "palette", "silhouette", "reuse", "key_art", "trailer_visual"]
+    },
+    "target_milestone": { "$ref": "common.schema.json#/$defs/lifecycle_milestone" },
+    "affected_asset_classes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "reuse_candidates": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["asset_id", "source_project_id", "rationale"],
+        "properties": {
+          "asset_id": { "type": "string", "minLength": 1 },
+          "source_project_id": { "type": "string", "minLength": 1 },
+          "rationale": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "prompt_sheet_refs": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+    },
+    "project_id": { "type": "string", "minLength": 1 },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" },
+    "from_role": { "const": "art-director" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+  }
+}

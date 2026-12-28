@@ -37,13 +37,17 @@
         "ARCHIVED"
       ]
     },
+    "finding_severity": {
+      "type": "string",
+      "enum": ["fatal", "major", "minor"]
+    },
     "decision_scope": {
       "type": "string",
       "enum": ["local", "portfolio", "both"]
     },
-    "finding_severity": {
+    "lifecycle_milestone": {
       "type": "string",
-      "enum": ["fatal", "major", "minor"]
+      "enum": ["M0", "M1", "M2", "M3", "M4", "M5"]
     },
     "workflow_state": {
       "type": "string",

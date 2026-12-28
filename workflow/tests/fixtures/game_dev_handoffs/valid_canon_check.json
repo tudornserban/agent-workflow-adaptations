@@ -1,0 +1,21 @@
+{
+  "handoff_schema": "CanonCheckHandoff",
+  "schema_version": 2,
+  "artifact_paths": ["docs/design/story-bible.md", "docs/marketing/store-copy-draft.md"],
+  "canon_status": "tentative",
+  "contradictions": [
+    {
+      "lore_ref": "lore/universe/timeline.md#year-120",
+      "excerpt": "Event X precedes the schism",
+      "conflict_summary": "Project doc places Event X after the schism",
+      "logged_not_merged": true
+    }
+  ],
+  "proposal_tags": ["docs/design/story-bible.md:[PROPOSAL] faction name"],
+  "blocks_gate": null,
+  "project_id": "<sample-game>",
+  "lifecycle_state": "M2_PRODUCTION",
+  "from_role": "loremaster",
+  "to_role": "game-marketing",
+  "created_at": "2026-12-28T16:25:00Z"
+}

@@ -1,0 +1,25 @@
+{
+  "handoff_schema": "MarketingBriefHandoff",
+  "schema_version": 2,
+  "brief_type": "store_page",
+  "comps": [
+    {
+      "title": "<reference-title-a>",
+      "relevance": "Similar session length",
+      "lesson": "Lead with moment-to-moment fantasy"
+    }
+  ],
+  "hooks": ["Master the loop in fifteen minutes", "Every run teaches a new combo"],
+  "store_copy": {
+    "capsule": "Draft capsule headline",
+    "short_description": "Draft short description",
+    "long_description": "Draft long description"
+  },
+  "requires_human_approval": true,
+  "canon_check_ref": "workflow/handoffs/run-abc/canon-check.json",
+  "project_id": "<sample-game>",
+  "lifecycle_state": "M4_LAUNCH_PREP",
+  "from_role": "game-marketing",
+  "to_role": "director-proxy",
+  "created_at": "2026-12-28T16:15:00Z"
+}

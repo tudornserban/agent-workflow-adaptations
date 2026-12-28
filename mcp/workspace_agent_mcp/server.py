@@ -53,14 +53,44 @@ from workflow.routing.router import select_model
 from workflow.tools import build_knowledge_index, evaluate_runs, validate_handoff
 
 _AUDIT_ROLES = frozenset({"coordinator", "designer", "asset-planner", "workflow-architect", "reviewer"})
-_KB_REBUILD_ROLES = frozenset({"designer", "coordinator", "asset-planner", "workflow-architect"})
+_KB_REBUILD_ROLES = frozenset({"designer", "coordinator", "asset-planner", "workflow-architect", "loremaster", "art-director"})
 _PROFILER_WRITE_ROLES = frozenset({"designer", "coordinator"})
 _TRANSITION_ROLES = frozenset({"coordinator"})
-_KB_SYNC_ROLES = frozenset({"coordinator", "designer", "asset-planner", "creative-producer", "workflow-architect"})
-_KB_PROMOTE_MARK_ROLES = frozenset(
-    {"coordinator", "designer", "planner", "asset-planner", "infra", "workflow-architect"}
+_KB_SYNC_ROLES = frozenset(
+    {
+        "coordinator",
+        "designer",
+        "asset-planner",
+        "creative-producer",
+        "workflow-architect",
+        "director-proxy",
+        "loremaster",
+        "art-director",
+    }
 )
-_KB_HARVEST_ROLES = frozenset({"coordinator", "designer", "planner", "reviewer", "infra", "workflow-architect"})
+_KB_PROMOTE_MARK_ROLES = frozenset(
+    {
+        "coordinator",
+        "designer",
+        "planner",
+        "asset-planner",
+        "infra",
+        "workflow-architect",
+        "director-proxy",
+        "loremaster",
+    }
+)
+_KB_HARVEST_ROLES = frozenset(
+    {
+        "coordinator",
+        "designer",
+        "planner",
+        "reviewer",
+        "infra",
+        "workflow-architect",
+        "playtest-lead",
+    }
+)
 _SCOPE_TOKEN_ROLES = frozenset({"coordinator"})
 _ROUTE_SYNC_ROLES = frozenset({"coordinator", "workflow-architect", "planner"})
 _DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
