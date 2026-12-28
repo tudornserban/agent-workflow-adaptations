@@ -1,0 +1,49 @@
+{
+  "handoff_schema": "PlaytestVerdictHandoff",
+  "schema_version": 2,
+  "aspect": "aspect2_qualitative",
+  "feature_id": "feat-playtest",
+  "run_id": "run-fixture-1",
+  "from_role": "designer",
+  "to_role": "coordinator",
+  "created_at": "2026-12-20T12:00:00Z",
+  "non_blocking": true,
+  "status": "advisory",
+  "summary": "Fixture qualitative summary.",
+  "digest_metrics": {
+    "digest_token_budget": 4000,
+    "digest_estimated_tokens": 1200,
+    "truncated": false,
+    "digest_path": "workflow/playtest/digests/milestone-m2.json"
+  },
+  "persona_verdicts": [
+    {
+      "persona_id": "target_rusher",
+      "panel_group": "target_niche",
+      "verdict": "mixed",
+      "review_exercise": {
+        "what_i_came_for": "Quick fun",
+        "what_happened": "Tutorial dragged",
+        "presentation_or_readability_cue": "Font cramped",
+        "what_it_cost_me": "Time",
+        "what_would_change_my_verdict": "Faster onboarding",
+        "cited_evidence_ticks": ["tick-001", "tick-002"]
+      },
+      "friction_findings": [
+        {
+          "severity": "high",
+          "category": "tutorial",
+          "description": "Onboarding tempo feels sluggish after the second beat",
+          "evidence_ref": "tick-001"
+        },
+        {
+          "severity": "medium",
+          "category": "ui",
+          "description": "HUD health bar hard to read on dark backgrounds",
+          "evidence_ref": "tick-002"
+        }
+      ]
+    }
+  ],
+  "recurring_issue_candidates": ["Slow tutorial pacing noted across personas"]
+}

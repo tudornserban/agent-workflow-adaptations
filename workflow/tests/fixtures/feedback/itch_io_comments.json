@@ -1,0 +1,7 @@
+{
+  "page": "https://example.itch.io/sample-game",
+  "comments": [
+    {"id": "c1", "body": "Great vibe but crashes on launch", "severity": "major"},
+    {"id": "c2", "body": "Loved the pixel art style"}
+  ]
+}

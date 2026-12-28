@@ -27,6 +27,22 @@ PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_REA
 ## CLI Quick Reference
 
 ```bash
+# Game lifecycle FSM (M0–M5) when lifecycle.enabled in project.yaml
+python3 workflow/cli.py --repo-root <repo> lifecycle init
+python3 workflow/cli.py --repo-root <repo> lifecycle status
+python3 workflow/cli.py --repo-root <repo> lifecycle advance --mark-gate mechanic_spec_accepted
+
+# Director proxy decision log
+python3 workflow/cli.py --repo-root <repo> decide propose --json path/to/director-decision.json
+
+# Feedback hub (playtest-lead)
+python3 workflow/cli.py --repo-root <repo> feedback status
+python3 workflow/cli.py --repo-root <repo> feedback ingest
+python3 workflow/cli.py --repo-root <repo> feedback digest --out workflow/feedback/digests/latest.json
+
+# External bot manifest export (CI: --check)
+python3 workflow/cli.py bot-manifest --workflow-root . --out bot-manifest.json --check
+
 # Dry-run the 6+2 FSM without writing to the repo
 python3 workflow/cli.py --repo-root <repo> state dry-run
 

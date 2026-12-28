@@ -2,9 +2,11 @@
 
 Canonical V2 engineering playbook for **GameSeeds** games (`project_type: game`) and **CoreEngine** (`project_type: library`), powered by [`workflow/`](workflow/README.md).
 
-## 1. Unified 6+2 FSM & 9 Roles
+## 1. Engineering 6+2 FSM, lifecycle M0–M5, and 15 roles
 
-All engineering features flow through one deterministic state machine (`workflow/orchestrator/state_machine.py`):
+**Engineering features** use the 6+2 state machine (`workflow/orchestrator/state_machine.py`). **Game lifecycle** (`M0_CONCEPT` … `M5_LIVE_OPS`) is a separate FSM in `workflow/lifecycle/state.json` — see [`docs/COMPLETE_GAME_DEV_WORKFLOW_SPEC.md`](docs/COMPLETE_GAME_DEV_WORKFLOW_SPEC.md). **Player feedback** is centralized by `playtest-lead` via `workflow/cli.py feedback {status|ingest|digest}` and `workflow/feedback/ledger.jsonl`.
+
+All engineering features flow through one deterministic state machine:
 
 ```text
 PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_READY
@@ -19,6 +21,10 @@ PREFLIGHT -> SPEC_READY -> IMPLEMENTING -> VERIFYING -> REVIEWING -> FEATURE_REA
 | **Upstream (outside loop)** | `designer`, `asset-planner`, `creative-producer` | GDD/mechanic specs & L0–L3 KB (`designer`); game-wide M0–M4 `docs/art/asset-manifest.yaml`, scouting, gap audits & bundle vetting (`asset-planner`, optional `asset_manifest_ready` gate); hands-on 2D/3D/audio/cutscene production (`creative-producer`); unlock `creative_gates`. |
 | **Engineering loop** | `coordinator`, `planner`, `implementer`, `reviewer` | Scoped `TaskHandoff` → micro-TDD → verification → isolated `ReviewHandoff`. |
 | **Platform & Meta** | `infra`, `workflow-architect` | CMake/UBT/Godot/CI/submodules, `workflow/project.yaml` alignment. |
+| **Global portfolio** | `director-proxy`, `art-director`, `loremaster`, `game-marketing`, `game-critic` | Cross-project coordination, canon, marketing briefs (human-approved outbound), adversarial critique. |
+| **Local QA** | `playtest-lead` | Feedback adapters + ledger + `FeedbackDigestHandoff`. |
+
+External operators consume `bot-manifest.json` (`python3 workflow/cli.py bot-manifest`) for role prompt and schema hashes.
 
 **Lightweight-task rule:** Single-file doc, typo, or non-protected config edits outside `high_confirmation_paths` bypass full FSM ceremony while still running relevant checks and honoring `GIT_ENABLED`.
 

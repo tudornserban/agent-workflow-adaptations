@@ -658,7 +658,7 @@ class TestMcpHandlers(unittest.TestCase):
         self.assertTrue(mark_ok["ok"])
         self.assertEqual(mark_ok["result"]["promoted_count"], 1)
 
-    def test_create_mcp_server_registers_all_25_tools(self) -> None:
+    def test_create_mcp_server_registers_all_28_tools(self) -> None:
         from mcp.workspace_agent_mcp.server import create_mcp_server
 
         class _FakeFastMCP:
@@ -727,6 +727,9 @@ class TestMcpHandlers(unittest.TestCase):
             "route_sync_telemetry",
             "route_local_status",
             "route_report_local_failure",
+            "lifecycle_status",
+            "feedback_status",
+            "feedback_ingest",
         }
         self.assertEqual(registered, expected)
 
