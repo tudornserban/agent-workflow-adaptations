@@ -27,6 +27,12 @@ role_minimum_tier:
   creative-producer: balanced
   infra: balanced
   workflow-architect: reasoning
+  director-proxy: reasoning
+  art-director: balanced
+  loremaster: reasoning
+  game-marketing: balanced
+  game-critic: reasoning
+  playtest-lead: balanced
 
 risk_modifiers:
   review_fail_bump: 1
@@ -62,6 +68,12 @@ role_to_task_type:
   designer: design
   asset-planner: design
   creative-producer: design
+  director-proxy: coordination
+  art-director: design
+  loremaster: design
+  game-marketing: design
+  game-critic: review
+  playtest-lead: coordination
 
 difficulty_scoring:
   thresholds:
@@ -144,6 +156,10 @@ eval_policy:
     debugging: 0.78
     review: 0.80
     design: 0.75
+    critique: 0.80
+    marketing: 0.75
+    canon: 0.78
+    feedback: 0.70
 
 local_offload:
   enabled: true

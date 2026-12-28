@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/critic-verdict-handoff.schema.json",
+  "title": "CriticVerdictHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "subject_type",
+    "steelman_summary",
+    "findings",
+    "taste_vs_flaw_flags",
+    "top_risks",
+    "blocks_lifecycle_advance",
+    "from_role",
+    "to_role",
+    "created_at"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "CriticVerdictHandoff" },
+    "schema_version": { "const": 2 },
+    "subject_type": {
+      "type": "string",
+      "enum": [
+        "gdd",
+        "prototype",
+        "scope",
+        "market_fit",
+        "art_readability",
+        "store_hook",
+        "portfolio_overlap"
+      ]
+    },
+    "steelman_summary": { "type": "string", "minLength": 1 },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "claim", "evidence_refs"],
+        "properties": {
+          "severity": { "$ref": "common.schema.json#/$defs/finding_severity" },
+          "claim": { "type": "string", "minLength": 1 },
+          "evidence_refs": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "comparables": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "taste_vs_flaw_flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["taste", "flaw", "mixed"]
+      }
+    },
+    "top_risks": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["risk", "cheapest_disproof_test"],
+        "properties": {
+          "risk": { "type": "string", "minLength": 1 },
+          "cheapest_disproof_test": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "portfolio_overlap": {
+      "type": ["array", "null"],
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "blocks_lifecycle_advance": { "type": "boolean" },
+    "project_id": { "type": "string", "minLength": 1 },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" },
+    "from_role": { "const": "game-critic" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+  }
+}

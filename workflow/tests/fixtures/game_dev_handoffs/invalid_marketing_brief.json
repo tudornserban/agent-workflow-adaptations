@@ -1,0 +1,11 @@
+{
+  "handoff_schema": "MarketingBriefHandoff",
+  "schema_version": 2,
+  "brief_type": "positioning",
+  "comps": [],
+  "hooks": [],
+  "requires_human_approval": false,
+  "from_role": "game-marketing",
+  "to_role": "coordinator",
+  "created_at": "2026-12-28T16:00:00Z"
+}

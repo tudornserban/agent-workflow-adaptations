@@ -1,0 +1,30 @@
+{
+  "handoff_schema": "FeedbackDigestHandoff",
+  "schema_version": 2,
+  "digest_id": "fd-2026-12-28-a",
+  "project_id": "<sample-game>",
+  "lifecycle_state": "M3_PLAYTEST_POLISH",
+  "sources": [
+    {"adapter": "ai_playtest", "item_count": 12, "time_range": "2026-12-20/2026-12-28"},
+    {"adapter": "playtest_notes_forms", "item_count": 5, "time_range": "2026-12-25/2026-12-28"}
+  ],
+  "clusters": [
+    {
+      "theme": "tutorial pacing",
+      "sentiment": "negative",
+      "severity": "major",
+      "linked_feedback_ids": ["fb-001", "fb-014"]
+    }
+  ],
+  "episode_digest_refs": ["workflow/playtest/digests/milestone-m2.json"],
+  "deduped_ticket_ids": ["task-8821"],
+  "recommended_routes": [
+    {
+      "to_role": "designer",
+      "priority": "major",
+      "objective": "Shorten onboarding without losing core loop teaching"
+    }
+  ],
+  "from_role": "playtest-lead",
+  "created_at": "2026-12-28T16:10:00Z"
+}

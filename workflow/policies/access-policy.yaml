@@ -105,6 +105,78 @@ roles:
       allowed_kb_levels: ["*"]
       include_episodic: true
       max_fetch_tokens: 6000
+  director-proxy:
+    execution_scope: dual
+    default_tier: reasoning
+    can_read: ["*"]
+    can_write: ["workflow/logs/", "docs/decisions/", "workflow/lifecycle/", "specs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["*"]
+      allowed_kb_levels: ["*"]
+      include_episodic: true
+      max_fetch_tokens: 6000
+  art-director:
+    execution_scope: global
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["docs/art/", "docs/asset-briefs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "data/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["game_asset", "game_asset_profile", "art_bible", "strategic_doc", "design_doc", "epic", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "asset", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 6000
+  loremaster:
+    execution_scope: global
+    default_tier: reasoning
+    can_read: ["*"]
+    can_write: ["docs/strategic/", "docs/design/", "workflow/logs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["strategic_doc", "design_doc", "epic", "user_doc", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 6000
+  game-marketing:
+    execution_scope: global
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["docs/marketing/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["strategic_doc", "design_doc", "user_doc", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 5000
+  game-critic:
+    execution_scope: global
+    default_tier: reasoning
+    can_read: ["*"]
+    can_write: ["workflow/logs/critic/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "docs/"]
+    knowledge_read:
+      cross_project_read: "portfolio"
+      allowed_doc_types: ["strategic_doc", "design_doc", "epic", "user_doc", "art_bible", "episodic_note"]
+      allowed_kb_levels: ["L0", "L1", "L2", "L3", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 5000
+  playtest-lead:
+    execution_scope: local
+    default_tier: balanced
+    can_read: ["*"]
+    can_write: ["workflow/feedback/", "workflow/logs/"]
+    forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "docs/strategic/", "docs/design/"]
+    knowledge_read:
+      cross_project_read: "none"
+      allowed_doc_types: ["design_doc", "spec", "qa_doc", "episodic_note"]
+      allowed_kb_levels: ["L2", "L3", "episodic"]
+      include_episodic: true
+      max_fetch_tokens: 4000
 
 project_type_presets:
   game:

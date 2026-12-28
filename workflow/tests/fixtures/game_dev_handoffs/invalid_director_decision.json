@@ -1,0 +1,18 @@
+{
+  "handoff_schema": "DirectorDecisionHandoff",
+  "schema_version": 2,
+  "decision_id": "dec-bad",
+  "scope": "local",
+  "domain": "external_publishing",
+  "question": "Post announcement?",
+  "options": [{"id": "yes", "label": "Yes", "summary": "post"}],
+  "chosen_option_id": "yes",
+  "confidence": 1.5,
+  "auto_resolved": true,
+  "escalated": false,
+  "from_role": "designer",
+  "to_role": "game-marketing",
+  "project_id": "<sample-game>",
+  "lifecycle_state": "INVALID_PHASE",
+  "created_at": "not-a-timestamp"
+}
