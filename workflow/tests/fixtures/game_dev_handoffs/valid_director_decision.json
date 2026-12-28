@@ -1,0 +1,24 @@
+{
+  "handoff_schema": "DirectorDecisionHandoff",
+  "schema_version": 2,
+  "decision_id": "dec-2026-12-28-core-loop-a",
+  "scope": "both",
+  "domain": "SCOPE",
+  "question": "Which core loop variant for vertical slice?",
+  "options": [
+    {"id": "loop-a", "label": "Loop A", "summary": "Fast economy loop"},
+    {"id": "loop-b", "label": "Loop B", "summary": "Exploration loop"}
+  ],
+  "chosen_option_id": "loop-b",
+  "confidence": 0.91,
+  "auto_resolved": true,
+  "escalated": false,
+  "override_of": null,
+  "preference_citations": ["MEM-0123"],
+  "evidence_refs": ["docs/design/core-loop.md"],
+  "from_role": "director-proxy",
+  "to_role": "designer",
+  "project_id": "<sample-game>",
+  "lifecycle_state": "M1_VERTICAL_SLICE",
+  "created_at": "2026-12-28T16:00:00Z"
+}

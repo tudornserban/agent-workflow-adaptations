@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/feedback-digest-handoff.schema.json",
+  "title": "FeedbackDigestHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "digest_id",
+    "sources",
+    "clusters",
+    "episode_digest_refs",
+    "deduped_ticket_ids",
+    "recommended_routes",
+    "from_role",
+    "created_at"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "FeedbackDigestHandoff" },
+    "schema_version": { "const": 2 },
+    "digest_id": { "type": "string", "minLength": 1 },
+    "project_id": { "type": "string", "minLength": 1 },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["adapter", "item_count", "time_range"],
+        "properties": {
+          "adapter": { "type": "string", "minLength": 1 },
+          "item_count": { "type": "integer", "minimum": 0 },
+          "time_range": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "clusters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["theme", "sentiment", "severity", "linked_feedback_ids"],
+        "properties": {
+          "theme": { "type": "string", "minLength": 1 },
+          "sentiment": { "type": "string", "minLength": 1 },
+          "severity": { "$ref": "common.schema.json#/$defs/finding_severity" },
+          "linked_feedback_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "episode_digest_refs": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/repo_path" }
+    },
+    "deduped_ticket_ids": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "recommended_routes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["to_role", "priority", "objective"],
+        "properties": {
+          "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+          "priority": { "$ref": "common.schema.json#/$defs/finding_severity" },
+          "objective": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "from_role": { "const": "playtest-lead" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+  }
+}
