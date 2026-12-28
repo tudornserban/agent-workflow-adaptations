@@ -80,6 +80,53 @@ DEFAULT_KNOWLEDGE_MEMORY: dict[str, Any] = {
     "episodic_ttl_days": 30,
 }
 
+DEFAULT_PORTFOLIO: dict[str, Any] = {
+    "enabled": False,
+    "portfolio_repo": None,
+    "portfolio_checkout": "external/portfolio",
+    "lore_repo": None,
+    "lore_checkout": "external/lore",
+    "project_slug": None,
+}
+
+DEFAULT_LIFECYCLE: dict[str, Any] = {
+    "enabled": False,
+    "state_path": "workflow/lifecycle/state.json",
+    "default_phase": "M0_CONCEPT",
+}
+
+DEFAULT_DIRECTOR_PROXY: dict[str, Any] = {
+    "enabled": False,
+    "local_decision_log": "docs/decisions/decision-log.jsonl",
+    "portfolio_decision_log": "docs/decisions/decision-log.jsonl",
+    "confidence_thresholds": {
+        "low_risk_auto": 0.80,
+        "medium_risk_auto": 0.90,
+    },
+    "escalate_domains": [
+        "canon_override",
+        "spend_budget",
+        "external_publishing",
+        "core_loop_pivot",
+        "licensing_legal",
+    ],
+    "medium_risk_veto_digest_path": "workflow/logs/director-veto-digest.jsonl",
+}
+
+DEFAULT_FEEDBACK_HUB: dict[str, Any] = {
+    "enabled": False,
+    "ledger_path": "workflow/feedback/ledger.jsonl",
+    "adapters": {
+        "ai_playtest": {"enabled": False},
+        "playtest_notes_forms": {"enabled": False, "inbox_glob": "workflow/feedback/imports/*.{md,csv}"},
+        "itch_io": {"enabled": False, "page_url": None},
+        "steam_reviews": {"enabled": False},
+        "steam_forums": {"enabled": False},
+        "discord": {"enabled": False},
+        "social_comment_threads": {"enabled": False},
+    },
+}
+
 DEFAULT_PLAYTEST: dict[str, Any] = {
     "enabled": False,
     "aspect1_deterministic": {
@@ -627,6 +674,22 @@ def load_project_config(
     if isinstance(raw_project.get("playtest"), dict):
         playtest_cfg = _deep_merge_dict(playtest_cfg, raw_project["playtest"])
 
+    portfolio_cfg = copy.deepcopy(DEFAULT_PORTFOLIO)
+    if isinstance(raw_project.get("portfolio"), dict):
+        portfolio_cfg = _deep_merge_dict(portfolio_cfg, raw_project["portfolio"])
+
+    lifecycle_cfg = copy.deepcopy(DEFAULT_LIFECYCLE)
+    if isinstance(raw_project.get("lifecycle"), dict):
+        lifecycle_cfg = _deep_merge_dict(lifecycle_cfg, raw_project["lifecycle"])
+
+    director_proxy_cfg = copy.deepcopy(DEFAULT_DIRECTOR_PROXY)
+    if isinstance(raw_project.get("director_proxy"), dict):
+        director_proxy_cfg = _deep_merge_dict(director_proxy_cfg, raw_project["director_proxy"])
+
+    feedback_hub_cfg = copy.deepcopy(DEFAULT_FEEDBACK_HUB)
+    if isinstance(raw_project.get("feedback_hub"), dict):
+        feedback_hub_cfg = _deep_merge_dict(feedback_hub_cfg, raw_project["feedback_hub"])
+
     return {
         "schema_version": int(raw_project.get("schema_version", 2)),
         "project_id": str(raw_project.get("project_id", repo.name.lower())),
@@ -652,6 +715,10 @@ def load_project_config(
         "preference_memory": pref_cfg,
         "asset_profile": asset_cfg,
         "playtest": playtest_cfg,
+        "portfolio": portfolio_cfg,
+        "lifecycle": lifecycle_cfg,
+        "director_proxy": director_proxy_cfg,
+        "feedback_hub": feedback_hub_cfg,
         "upstream_watches": list(raw_project.get("upstream_watches", [])),
         "_meta": {
             "repo_root": str(repo),
@@ -662,6 +729,57 @@ def load_project_config(
             "project_git_enabled": project_git_enabled,
         },
     }
+
+
+def _resolve_under_repo(repo_root: Path, rel: str) -> Path:
+    repo = repo_root.resolve()
+    target = (repo / rel).resolve()
+    try:
+        target.relative_to(repo)
+    except ValueError as exc:
+        raise ValueError(f"path {rel!r} resolves outside repository root") from exc
+    return target
+
+
+def resolve_portfolio_root(repo_root: Path, config: dict[str, Any]) -> Path:
+    """Return portfolio checkout directory; raises if disabled or missing."""
+    portfolio = config.get("portfolio") or {}
+    if not portfolio.get("enabled", False):
+        raise ValueError("portfolio.enabled is false; configure portfolio checkout in workflow/project.yaml")
+    checkout = str(portfolio.get("portfolio_checkout") or "external/portfolio")
+    path = _resolve_under_repo(repo_root, checkout)
+    if not path.is_dir():
+        raise FileNotFoundError(f"portfolio checkout not found at {path}")
+    return path
+
+
+def resolve_lore_root(repo_root: Path, config: dict[str, Any]) -> Path | None:
+    portfolio = config.get("portfolio") or {}
+    checkout = portfolio.get("lore_checkout")
+    if not checkout:
+        return None
+    path = _resolve_under_repo(repo_root, str(checkout))
+    if not path.is_dir():
+        raise FileNotFoundError(f"lore checkout not found at {path}")
+    return path
+
+
+def resolve_local_decision_log_path(repo_root: Path, config: dict[str, Any]) -> Path:
+    dp = config.get("director_proxy") or {}
+    rel = str(dp.get("local_decision_log", "docs/decisions/decision-log.jsonl"))
+    return _resolve_under_repo(repo_root, rel)
+
+
+def resolve_portfolio_decision_log_path(repo_root: Path, config: dict[str, Any]) -> Path:
+    dp = config.get("director_proxy") or {}
+    rel = str(dp.get("portfolio_decision_log", "docs/decisions/decision-log.jsonl"))
+    port_root = resolve_portfolio_root(repo_root, config)
+    path = (port_root / rel).resolve()
+    try:
+        path.relative_to(port_root.resolve())
+    except ValueError as exc:
+        raise ValueError("portfolio_decision_log escapes portfolio checkout root") from exc
+    return path
 
 
 def resolve_effective_git_enabled(

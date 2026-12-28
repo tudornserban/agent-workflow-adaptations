@@ -167,6 +167,61 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
+    "portfolio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "portfolio_repo": { "type": ["string", "null"] },
+        "portfolio_checkout": { "type": "string", "minLength": 1 },
+        "lore_repo": { "type": ["string", "null"] },
+        "lore_checkout": { "type": "string", "minLength": 1 },
+        "project_slug": { "type": ["string", "null"] }
+      }
+    },
+    "lifecycle": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "state_path": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "default_phase": { "$ref": "common.schema.json#/$defs/lifecycle_state" }
+      }
+    },
+    "director_proxy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "local_decision_log": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "portfolio_decision_log": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "confidence_thresholds": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "low_risk_auto": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "medium_risk_auto": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        },
+        "escalate_domains": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "medium_risk_veto_digest_path": { "$ref": "common.schema.json#/$defs/repo_path" }
+      }
+    },
+    "feedback_hub": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "ledger_path": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "adapters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
     "asset_profile": {
       "type": "object",
       "additionalProperties": false,

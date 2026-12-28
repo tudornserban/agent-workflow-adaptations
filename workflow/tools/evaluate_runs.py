@@ -166,6 +166,24 @@ def _build_repo_anomalies(
     }
 
 
+_ALL_ROLES: tuple[str, ...] = (
+    "coordinator",
+    "planner",
+    "implementer",
+    "reviewer",
+    "designer",
+    "asset-planner",
+    "creative-producer",
+    "infra",
+    "workflow-architect",
+    "director-proxy",
+    "art-director",
+    "loremaster",
+    "game-marketing",
+    "game-critic",
+    "playtest-lead",
+)
+
 _DEFAULT_ROLE_TO_TASK_TYPE: dict[str, str] = {
     "coordinator": "coordination",
     "planner": "planning",
@@ -176,6 +194,12 @@ _DEFAULT_ROLE_TO_TASK_TYPE: dict[str, str] = {
     "designer": "design",
     "asset-planner": "design",
     "creative-producer": "design",
+    "director-proxy": "coordination",
+    "art-director": "design",
+    "loremaster": "design",
+    "game-marketing": "design",
+    "game-critic": "review",
+    "playtest-lead": "coordination",
 }
 _VALID_TASK_TYPES = frozenset({"coordination", "planning", "coding", "debugging", "review", "design"})
 
@@ -230,11 +254,52 @@ def _summarize_bucket(
     }
 
 
+def _roles_present(runs: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = defaultdict(int)
+    for r in runs:
+        role = str(r.get("role") or "").strip()
+        if role:
+            counts[role] += 1
+    coverage = {role: counts.get(role, 0) for role in _ALL_ROLES}
+    return coverage
+
+
+def _summarize_by_group_key(
+    runs: list[dict[str, Any]],
+    pricing: dict[str, Any],
+    thresholds: dict[str, Any],
+    group_key: str,
+    role_to_task_type: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in runs:
+        val = r.get(group_key)
+        label = str(val).strip() if val is not None and str(val).strip() else "(unset)"
+        buckets[label].append(r)
+    up_min = int(thresholds.get("up_tier_min_runs", 4))
+    up_pass = float(thresholds.get("up_tier_pass_rate_below", 0.70))
+    up_wrong = float(thresholds.get("up_tier_wrong_assumption_rate_at_least", 0.20))
+    down_min = int(thresholds.get("down_tier_min_runs", 8))
+    down_pass = float(thresholds.get("down_tier_pass_rate_at_least", 0.90))
+    down_wrong = float(thresholds.get("down_tier_wrong_assumption_rate_at_most", 0.05))
+    down_scope = float(thresholds.get("down_tier_scope_compliance_exact", 1.0))
+    out: dict[str, Any] = {}
+    for label, items in sorted(buckets.items()):
+        out[label] = _summarize_bucket(
+            items, pricing, up_min, up_pass, up_wrong, down_min, down_pass, down_wrong, down_scope
+        )
+        out[label]["role_tier_rows"] = _summarize_runs(
+            items, pricing, thresholds, role_to_task_type=role_to_task_type
+        )["by_role_tier"]
+    return out
+
+
 def _summarize_runs(
     runs: list[dict[str, Any]],
     pricing: dict[str, Any],
     thresholds: dict[str, Any],
     role_to_task_type: dict[str, str] | None = None,
+    group_by: str | None = None,
 ) -> dict[str, Any]:
     buckets: dict[str, list[dict[str, Any]]] = defaultdict(list)
     model_task_buckets: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -277,16 +342,27 @@ def _summarize_runs(
         entry["last_run_at"] = max(timestamps) if timestamps else None
         by_model_task[f"{model_id}:{task_type}"] = entry
 
-    return {
+    result: dict[str, Any] = {
         "total_runs": len(runs),
         "illustrative_estimated_cost_usd": round(total_cost, 6),
         "cost_note": "Illustrative estimates only; non-billing.",
         "by_role_tier": by_role_tier,
         "by_model_task": by_model_task,
+        "roles_run_count_by_id": _roles_present(runs),
     }
+    if group_by == "lifecycle_state":
+        result["by_lifecycle_state"] = _summarize_by_group_key(
+            runs, pricing, thresholds, "lifecycle_state", role_to_task_type=role_to_task_type
+        )
+    return result
 
 
-def evaluate_repo(repo_root: Path, config: dict[str, Any] | None = None) -> dict[str, Any]:
+def evaluate_repo(
+    repo_root: Path,
+    config: dict[str, Any] | None = None,
+    *,
+    group_by: str | None = None,
+) -> dict[str, Any]:
     repo = repo_root.resolve()
     cfg = config or load_project_config(repo)
     files = _discover_telemetry_files(repo, specs_dir=str(cfg.get("specs_dir", "specs")))
@@ -306,7 +382,9 @@ def evaluate_repo(repo_root: Path, config: dict[str, Any] | None = None) -> dict
     thresholds = routing.get("evaluator_thresholds") or {}
     role_map = routing.get("role_to_task_type") if isinstance(routing.get("role_to_task_type"), dict) else None
     pricing = cfg.get("pricing") or {}
-    summary = _summarize_runs(eng_runs, pricing, thresholds, role_to_task_type=role_map)
+    summary = _summarize_runs(
+        eng_runs, pricing, thresholds, role_to_task_type=role_map, group_by=group_by
+    )
     pt_summary = _summarize_runs(playtest_runs, pricing, thresholds, role_to_task_type=role_map)
     project_id = str(cfg.get("project_id", repo.name.lower()))
     failure_events = _load_failure_events(repo)
@@ -327,7 +405,12 @@ def evaluate_repo(repo_root: Path, config: dict[str, Any] | None = None) -> dict
     return summary
 
 
-def evaluate_workspace(workspace_root: Path, workflow_root: Path | None = None) -> dict[str, Any]:
+def evaluate_workspace(
+    workspace_root: Path,
+    workflow_root: Path | None = None,
+    *,
+    group_by: str | None = None,
+) -> dict[str, Any]:
     ws = workspace_root.resolve()
     wf_root = discover_workflow_root(ws, explicit=workflow_root)
     base_cfg = load_project_config(wf_root, workflow_root=wf_root)
@@ -349,7 +432,7 @@ def evaluate_workspace(workspace_root: Path, workflow_root: Path | None = None) 
     repo_reports: list[dict[str, Any]] = []
     for repo in candidate_repos:
         cfg = load_project_config(repo, workflow_root=wf_root)
-        rep = evaluate_repo(repo, config=cfg)
+        rep = evaluate_repo(repo, config=cfg, group_by=group_by)
         pt_count = int((rep.get("playtest") or {}).get("total_runs", 0))
         fail_ev_count = int((rep.get("anomalies") or {}).get("failed_events_count", 0))
         if rep["total_runs"] > 0 or pt_count > 0 or fail_ev_count > 0:
@@ -374,7 +457,7 @@ def evaluate_workspace(workspace_root: Path, workflow_root: Path | None = None) 
     thresholds = base_routing.get("evaluator_thresholds") or {}
     role_map = base_routing.get("role_to_task_type") if isinstance(base_routing.get("role_to_task_type"), dict) else None
     pricing = base_cfg.get("pricing") or {}
-    agg = _summarize_runs(all_eng_runs, pricing, thresholds, role_to_task_type=role_map)
+    agg = _summarize_runs(all_eng_runs, pricing, thresholds, role_to_task_type=role_map, group_by=group_by)
     pt_agg = _summarize_runs(all_playtest_runs, pricing, thresholds, role_to_task_type=role_map)
     agg["playtest"] = {
         "total_runs": pt_agg["total_runs"],
@@ -404,13 +487,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workflow-root", default=None, help="Explicit AgentWorkflowAdaptations root")
     parser.add_argument("--workspace-root", default=None, help="Portfolio workspace root (Separate/)")
     parser.add_argument("--write-report", action="store_true", help="Write JSON report to logs")
+    parser.add_argument(
+        "--group-by",
+        default=None,
+        choices=["lifecycle_state"],
+        help="Additional aggregation dimension for telemetry runs",
+    )
     args = parser.parse_args(argv)
 
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     if args.workspace_root:
         ws = Path(args.workspace_root).resolve()
         wf_root = discover_workflow_root(ws, explicit=args.workflow_root)
-        report = evaluate_workspace(ws, workflow_root=wf_root)
+        report = evaluate_workspace(ws, workflow_root=wf_root, group_by=args.group_by)
         if args.write_report:
             out_path = wf_root / "logs" / "agent-audit" / f"summary-{today}.json"
             out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -418,7 +507,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         repo = Path(args.repo_root).resolve()
         cfg = load_project_config(repo, workflow_root=args.workflow_root)
-        report = evaluate_repo(repo, config=cfg)
+        report = evaluate_repo(repo, config=cfg, group_by=args.group_by)
         if args.write_report:
             out_path = repo / "workflow" / "logs" / f"evaluation-{today}.json"
             out_path.parent.mkdir(parents=True, exist_ok=True)
