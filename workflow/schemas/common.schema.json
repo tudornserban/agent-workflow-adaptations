@@ -14,8 +14,40 @@
         "asset-planner",
         "creative-producer",
         "infra",
-        "workflow-architect"
+        "workflow-architect",
+        "director-proxy",
+        "art-director",
+        "loremaster",
+        "game-marketing",
+        "game-critic",
+        "playtest-lead"
       ]
+    },
+    "lifecycle_state": {
+      "type": "string",
+      "enum": [
+        "M0_CONCEPT",
+        "M1_VERTICAL_SLICE",
+        "M2_PRODUCTION",
+        "M3_PLAYTEST_POLISH",
+        "M4_LAUNCH_PREP",
+        "M5_LIVE_OPS",
+        "PAUSED",
+        "ESCALATED",
+        "ARCHIVED"
+      ]
+    },
+    "finding_severity": {
+      "type": "string",
+      "enum": ["fatal", "major", "minor"]
+    },
+    "decision_scope": {
+      "type": "string",
+      "enum": ["local", "portfolio", "both"]
+    },
+    "lifecycle_milestone": {
+      "type": "string",
+      "enum": ["M0", "M1", "M2", "M3", "M4", "M5"]
     },
     "workflow_state": {
       "type": "string",
@@ -36,7 +68,18 @@
     },
     "task_type": {
       "type": "string",
-      "enum": ["coordination", "planning", "coding", "debugging", "review", "design"]
+      "enum": [
+        "coordination",
+        "planning",
+        "coding",
+        "debugging",
+        "review",
+        "design",
+        "critique",
+        "marketing",
+        "canon",
+        "feedback"
+      ]
     },
     "model_tier": {
       "type": "string",

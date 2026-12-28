@@ -27,8 +27,30 @@ ROLE_IDS = frozenset(
         "creative-producer",
         "infra",
         "workflow-architect",
+        "director-proxy",
+        "art-director",
+        "loremaster",
+        "game-marketing",
+        "game-critic",
+        "playtest-lead",
     }
 )
+LIFECYCLE_STATES = frozenset(
+    {
+        "M0_CONCEPT",
+        "M1_VERTICAL_SLICE",
+        "M2_PRODUCTION",
+        "M3_PLAYTEST_POLISH",
+        "M4_LAUNCH_PREP",
+        "M5_LIVE_OPS",
+        "PAUSED",
+        "ESCALATED",
+        "ARCHIVED",
+    }
+)
+FINDING_SEVERITIES = frozenset({"fatal", "major", "minor"})
+DECISION_SCOPES = frozenset({"local", "portfolio", "both"})
+LIFECYCLE_MILESTONES = frozenset({"M0", "M1", "M2", "M3", "M4", "M5"})
 WORKFLOW_STATES = frozenset(
     {
         "PREFLIGHT",
@@ -42,7 +64,20 @@ WORKFLOW_STATES = frozenset(
     }
 )
 TASK_DIFFICULTIES = frozenset({"trivial", "low", "medium", "high", "critical"})
-TASK_TYPES = frozenset({"coordination", "planning", "coding", "debugging", "review", "design"})
+TASK_TYPES = frozenset(
+    {
+        "coordination",
+        "planning",
+        "coding",
+        "debugging",
+        "review",
+        "design",
+        "critique",
+        "marketing",
+        "canon",
+        "feedback",
+    }
+)
 MODEL_TIERS = frozenset({"nano", "fast", "balanced", "reasoning", "frontier"})
 CONTEXT_PACKS = frozenset({"minimal", "standard", "deep"})
 ISO8601_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
@@ -115,6 +150,19 @@ def _check_iso8601(val: Any, field: str, errors: list[str]) -> None:
         errors.append(f"{field} must be an ISO-8601 UTC timestamp (YYYY-MM-DDTHH:MM:SSZ)")
 
 
+def _check_optional_lifecycle_state(data: dict[str, Any], errors: list[str]) -> None:
+    if "lifecycle_state" in data and data["lifecycle_state"] is not None:
+        if data["lifecycle_state"] not in LIFECYCLE_STATES:
+            errors.append(f"invalid lifecycle_state: {data['lifecycle_state']!r}")
+
+
+def effective_role_ids(config: dict[str, Any] | None) -> frozenset[str]:
+    """Merge canonical ROLE_IDS with roles declared in loaded access-policy."""
+    if config and isinstance(config.get("roles"), dict):
+        return frozenset(set(ROLE_IDS) | set(config["roles"].keys()))
+    return ROLE_IDS
+
+
 def _check_write_paths(
     paths: list[str],
     role_name: str,
@@ -154,6 +202,7 @@ def _check_write_paths(
 
 def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
     errors: list[str] = []
+    roles = effective_role_ids(config)
     required = {
         "handoff_schema",
         "schema_version",
@@ -172,7 +221,15 @@ def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) 
         "scope",
         "acceptance_criteria",
     }
-    optional = {"prior_feedback_path", "module_id", "cross_cutting", "task_type", "selected_model", "origin"}
+    optional = {
+        "prior_feedback_path",
+        "module_id",
+        "cross_cutting",
+        "task_type",
+        "selected_model",
+        "origin",
+        "lifecycle_state",
+    }
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
     for key in sorted(set(data.keys()) - required - optional):
@@ -185,10 +242,11 @@ def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) 
             _check_non_empty_str(data[f], f, errors)
     if data.get("state") not in WORKFLOW_STATES:
         errors.append(f"invalid state: {data.get('state')!r}")
-    if data.get("from_role") not in ROLE_IDS:
+    if data.get("from_role") not in roles:
         errors.append(f"invalid from_role: {data.get('from_role')!r}")
-    if data.get("to_role") not in ROLE_IDS:
+    if data.get("to_role") not in roles:
         errors.append(f"invalid to_role: {data.get('to_role')!r}")
+    _check_optional_lifecycle_state(data, errors)
     if "created_at" in data:
         _check_iso8601(data["created_at"], "created_at", errors)
     if data.get("task_difficulty") not in TASK_DIFFICULTIES:
@@ -254,6 +312,7 @@ def _validate_task_handoff(data: dict[str, Any], config: dict[str, Any] | None) 
 
 def _validate_result_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
     errors: list[str] = []
+    roles = effective_role_ids(config)
     required = {
         "handoff_schema",
         "schema_version",
@@ -269,7 +328,7 @@ def _validate_result_handoff(data: dict[str, Any], config: dict[str, Any] | None
         "commands_executed",
         "assumptions",
     }
-    optional = {"blockers", "telemetry_path", "module_id", "preference_citations"}
+    optional = {"blockers", "telemetry_path", "module_id", "preference_citations", "lifecycle_state"}
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
     for key in sorted(set(data.keys()) - required - optional):
@@ -284,10 +343,11 @@ def _validate_result_handoff(data: dict[str, Any], config: dict[str, Any] | None
         _check_non_empty_str(data["summary"], "summary", errors, max_len=4000)
     if data.get("state") not in WORKFLOW_STATES:
         errors.append(f"invalid state: {data.get('state')!r}")
-    if data.get("from_role") not in ROLE_IDS:
+    if data.get("from_role") not in roles:
         errors.append(f"invalid from_role: {data.get('from_role')!r}")
-    if data.get("to_role") not in ROLE_IDS:
+    if data.get("to_role") not in roles:
         errors.append(f"invalid to_role: {data.get('to_role')!r}")
+    _check_optional_lifecycle_state(data, errors)
     if "created_at" in data:
         _check_iso8601(data["created_at"], "created_at", errors)
     if data.get("status") not in ("success", "fail", "blocked"):
@@ -341,7 +401,7 @@ def _validate_review_handoff(data: dict[str, Any], config: dict[str, Any] | None
         "invariants",
         "findings",
     }
-    optional = {"review_notes_path"}
+    optional = {"review_notes_path", "lifecycle_state"}
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
     for key in sorted(set(data.keys()) - required - optional):
@@ -349,6 +409,7 @@ def _validate_review_handoff(data: dict[str, Any], config: dict[str, Any] | None
 
     if data.get("schema_version") != 2:
         errors.append("schema_version must be 2")
+    _check_optional_lifecycle_state(data, errors)
     if data.get("from_role") != "reviewer":
         errors.append("ReviewHandoff.from_role must be 'reviewer'")
     if data.get("to_role") != "coordinator":
@@ -417,8 +478,9 @@ def _validate_review_handoff(data: dict[str, Any], config: dict[str, Any] | None
     return errors
 
 
-def _validate_telemetry(data: dict[str, Any]) -> list[str]:
+def _validate_telemetry(data: dict[str, Any], config: dict[str, Any] | None = None) -> list[str]:
     errors: list[str] = []
+    roles = effective_role_ids(config)
     required = {
         "telemetry_schema_version",
         "feature_id",
@@ -453,6 +515,9 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
         "module_id",
         "task_type",
         "origin",
+        "lifecycle_state",
+        "handoff_schema_emitted",
+        "portfolio_scoped",
     }
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
@@ -464,8 +529,16 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
     for f in ("feature_id", "run_id", "routing_rationale"):
         if f in data:
             _check_non_empty_str(data[f], f, errors)
-    if data.get("role") not in ROLE_IDS:
+    if data.get("role") not in roles:
         errors.append(f"invalid role: {data.get('role')!r}")
+    if "lifecycle_state" in data and data["lifecycle_state"] is not None:
+        if data["lifecycle_state"] not in LIFECYCLE_STATES:
+            errors.append(f"invalid lifecycle_state: {data['lifecycle_state']!r}")
+    if "handoff_schema_emitted" in data and data["handoff_schema_emitted"] is not None:
+        if not isinstance(data["handoff_schema_emitted"], str) or not data["handoff_schema_emitted"].strip():
+            errors.append("handoff_schema_emitted must be a non-empty string or null")
+    if "portfolio_scoped" in data and not isinstance(data["portfolio_scoped"], bool):
+        errors.append("portfolio_scoped must be boolean when present")
     if data.get("state") not in WORKFLOW_STATES:
         errors.append(f"invalid state: {data.get('state')!r}")
     if data.get("status") not in ("success", "fail", "blocked", "skipped"):
@@ -522,8 +595,8 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
 
 
 def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
-    del config
     errors: list[str] = []
+    roles = effective_role_ids(config)
     required = {
         "handoff_schema",
         "schema_version",
@@ -547,6 +620,7 @@ def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, A
         "recurring_issue_candidates",
         "telemetry_path",
         "preference_citations",
+        "lifecycle_state",
     }
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
@@ -555,6 +629,7 @@ def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, A
 
     if data.get("schema_version") != 2:
         errors.append("schema_version must be 2")
+    _check_optional_lifecycle_state(data, errors)
     aspect = data.get("aspect")
     if aspect not in ("aspect1_deterministic", "aspect2_qualitative"):
         errors.append(f"invalid aspect: {aspect!r}")
@@ -563,9 +638,9 @@ def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, A
             _check_non_empty_str(data[f], f, errors)
     if "summary" in data:
         _check_non_empty_str(data["summary"], "summary", errors, max_len=4000)
-    if data.get("from_role") not in ROLE_IDS:
+    if data.get("from_role") not in roles:
         errors.append(f"invalid from_role: {data.get('from_role')!r}")
-    if data.get("to_role") not in ROLE_IDS:
+    if data.get("to_role") not in roles:
         errors.append(f"invalid to_role: {data.get('to_role')!r}")
     if "created_at" in data:
         _check_iso8601(data["created_at"], "created_at", errors)
@@ -776,12 +851,443 @@ def _validate_playtest_verdict_handoff(data: dict[str, Any], config: dict[str, A
     return errors
 
 
+def _validate_handoff_common_meta(
+    data: dict[str, Any],
+    roles: frozenset[str],
+    errors: list[str],
+    *,
+    require_from: str | None = None,
+) -> None:
+    if data.get("schema_version") != 2:
+        errors.append("schema_version must be 2")
+    if "created_at" in data:
+        _check_iso8601(data["created_at"], "created_at", errors)
+    if require_from is not None and data.get("from_role") != require_from:
+        errors.append(f"{data.get('handoff_schema')}.from_role must be {require_from!r}")
+    elif "from_role" in data and data.get("from_role") not in roles:
+        errors.append(f"invalid from_role: {data.get('from_role')!r}")
+    if "to_role" in data and data.get("to_role") not in roles:
+        errors.append(f"invalid to_role: {data.get('to_role')!r}")
+    _check_optional_lifecycle_state(data, errors)
+
+
+def _validate_director_decision_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "decision_id",
+        "scope",
+        "domain",
+        "question",
+        "options",
+        "chosen_option_id",
+        "confidence",
+        "auto_resolved",
+        "escalated",
+        "from_role",
+        "to_role",
+        "project_id",
+        "lifecycle_state",
+        "created_at",
+    }
+    optional = {"override_of", "preference_citations", "evidence_refs"}
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="director-proxy")
+    for f in ("decision_id", "domain", "question", "project_id", "chosen_option_id"):
+        if f in data:
+            _check_non_empty_str(data[f], f, errors)
+    if data.get("scope") not in DECISION_SCOPES:
+        errors.append(f"invalid scope: {data.get('scope')!r}")
+    if data.get("lifecycle_state") not in LIFECYCLE_STATES:
+        errors.append(f"invalid lifecycle_state: {data.get('lifecycle_state')!r}")
+    conf = data.get("confidence")
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not (0.0 <= float(conf) <= 1.0):
+        errors.append("confidence must be a number between 0.0 and 1.0")
+    for bf in ("auto_resolved", "escalated"):
+        if bf in data and not isinstance(data[bf], bool):
+            errors.append(f"{bf} must be boolean")
+    opts = data.get("options")
+    option_ids: set[str] = set()
+    if not isinstance(opts, list) or len(opts) < 1:
+        errors.append("options must be a non-empty array")
+    else:
+        for idx, opt in enumerate(opts):
+            if not isinstance(opt, dict):
+                errors.append(f"options[{idx}] must be an object")
+                continue
+            for k in ("id", "label", "summary"):
+                if k not in opt:
+                    errors.append(f"options[{idx}] missing {k}")
+                else:
+                    _check_non_empty_str(opt[k], f"options[{idx}].{k}", errors)
+            if isinstance(opt.get("id"), str) and opt["id"].strip():
+                option_ids.add(opt["id"].strip())
+    chosen = data.get("chosen_option_id")
+    if isinstance(chosen, str) and chosen.strip() and option_ids and chosen.strip() not in option_ids:
+        errors.append("chosen_option_id must match an options[].id")
+    if data.get("auto_resolved") and data.get("escalated"):
+        errors.append("auto_resolved and escalated cannot both be true")
+    for arr_field in ("preference_citations", "evidence_refs"):
+        if arr_field in data:
+            v = data[arr_field]
+            if not isinstance(v, list) or not all(isinstance(x, str) and x.strip() for x in v):
+                errors.append(f"{arr_field} must be an array of non-empty strings")
+    if "override_of" in data and data["override_of"] is not None and not isinstance(data["override_of"], str):
+        errors.append("override_of must be string or null")
+    return errors
+
+
+def _validate_critic_verdict_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "subject_type",
+        "steelman_summary",
+        "findings",
+        "taste_vs_flaw_flags",
+        "top_risks",
+        "blocks_lifecycle_advance",
+        "from_role",
+        "to_role",
+        "created_at",
+    }
+    optional = {"portfolio_overlap", "project_id", "lifecycle_state"}
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="game-critic")
+    _check_non_empty_str(data.get("steelman_summary"), "steelman_summary", errors)
+    subject_types = {
+        "gdd",
+        "prototype",
+        "scope",
+        "market_fit",
+        "art_readability",
+        "store_hook",
+        "portfolio_overlap",
+    }
+    if data.get("subject_type") not in subject_types:
+        errors.append(f"invalid subject_type: {data.get('subject_type')!r}")
+    findings = data.get("findings")
+    has_fatal = False
+    if not isinstance(findings, list):
+        errors.append("findings must be an array")
+    else:
+        for idx, item in enumerate(findings):
+            if not isinstance(item, dict):
+                errors.append(f"findings[{idx}] must be an object")
+                continue
+            for k in ("severity", "claim", "evidence_refs"):
+                if k not in item:
+                    errors.append(f"findings[{idx}] missing {k}")
+            if item.get("severity") not in FINDING_SEVERITIES:
+                errors.append(f"findings[{idx}].severity invalid: {item.get('severity')!r}")
+            elif item.get("severity") == "fatal":
+                has_fatal = True
+            if "claim" in item:
+                _check_non_empty_str(item["claim"], f"findings[{idx}].claim", errors)
+            ev = item.get("evidence_refs")
+            if not isinstance(ev, list) or not all(isinstance(x, str) and x.strip() for x in ev):
+                errors.append(f"findings[{idx}].evidence_refs must be a non-empty array of strings")
+            if "comparables" in item:
+                comp = item["comparables"]
+                if not isinstance(comp, list) or not all(isinstance(x, str) and x.strip() for x in comp):
+                    errors.append(f"findings[{idx}].comparables must be an array of non-empty strings")
+    flags = data.get("taste_vs_flaw_flags")
+    if not isinstance(flags, list) or not all(f in ("taste", "flaw", "mixed") for f in flags):
+        errors.append("taste_vs_flaw_flags must be an array of taste|flaw|mixed")
+    elif isinstance(findings, list) and len(flags) != len(findings):
+        errors.append("taste_vs_flaw_flags length must match findings length")
+    top = data.get("top_risks")
+    if not isinstance(top, list) or len(top) < 1 or len(top) > 3:
+        errors.append("top_risks must contain 1 to 3 items")
+    else:
+        for idx, risk in enumerate(top):
+            if not isinstance(risk, dict):
+                errors.append(f"top_risks[{idx}] must be an object")
+                continue
+            for k in ("risk", "cheapest_disproof_test"):
+                if k not in risk:
+                    errors.append(f"top_risks[{idx}] missing {k}")
+                else:
+                    _check_non_empty_str(risk[k], f"top_risks[{idx}].{k}", errors)
+    if "portfolio_overlap" in data and data["portfolio_overlap"] is not None:
+        po = data["portfolio_overlap"]
+        if not isinstance(po, list) or not all(isinstance(x, str) and x.strip() for x in po):
+            errors.append("portfolio_overlap must be an array of non-empty strings or null")
+    if not isinstance(data.get("blocks_lifecycle_advance"), bool):
+        errors.append("blocks_lifecycle_advance must be boolean")
+    elif has_fatal and not data.get("blocks_lifecycle_advance"):
+        errors.append("blocks_lifecycle_advance must be true when any fatal finding is present")
+    elif not has_fatal and data.get("blocks_lifecycle_advance"):
+        errors.append("blocks_lifecycle_advance must be false when no fatal findings are present")
+    return errors
+
+
+def _validate_feedback_digest_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "digest_id",
+        "sources",
+        "clusters",
+        "episode_digest_refs",
+        "deduped_ticket_ids",
+        "recommended_routes",
+        "from_role",
+        "created_at",
+    }
+    optional = {"project_id", "lifecycle_state"}
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="playtest-lead")
+    _check_non_empty_str(data.get("digest_id"), "digest_id", errors)
+    for arr_name in ("episode_digest_refs", "deduped_ticket_ids"):
+        arr = data.get(arr_name)
+        if not isinstance(arr, list) or not all(isinstance(x, str) for x in arr):
+            errors.append(f"{arr_name} must be an array of strings")
+        elif arr_name == "episode_digest_refs":
+            for rp in arr:
+                _, perr = normalize_repo_path(rp)
+                if perr:
+                    errors.append(f"{arr_name}: {perr}")
+    sources = data.get("sources")
+    if not isinstance(sources, list):
+        errors.append("sources must be an array")
+    else:
+        for idx, src in enumerate(sources):
+            if not isinstance(src, dict):
+                errors.append(f"sources[{idx}] must be an object")
+                continue
+            for k in ("adapter", "item_count", "time_range"):
+                if k not in src:
+                    errors.append(f"sources[{idx}] missing {k}")
+            if "adapter" in src:
+                _check_non_empty_str(src["adapter"], f"sources[{idx}].adapter", errors)
+            if "time_range" in src:
+                _check_non_empty_str(src["time_range"], f"sources[{idx}].time_range", errors)
+            ic = src.get("item_count")
+            if isinstance(ic, bool) or not isinstance(ic, int) or ic < 0:
+                errors.append(f"sources[{idx}].item_count must be integer >= 0")
+    clusters = data.get("clusters")
+    if not isinstance(clusters, list):
+        errors.append("clusters must be an array")
+    else:
+        for idx, cl in enumerate(clusters):
+            if not isinstance(cl, dict):
+                errors.append(f"clusters[{idx}] must be an object")
+                continue
+            for k in ("theme", "sentiment", "severity", "linked_feedback_ids"):
+                if k not in cl:
+                    errors.append(f"clusters[{idx}] missing {k}")
+            if cl.get("severity") not in FINDING_SEVERITIES:
+                errors.append(f"clusters[{idx}].severity invalid: {cl.get('severity')!r}")
+            lf = cl.get("linked_feedback_ids")
+            if not isinstance(lf, list) or not all(isinstance(x, str) and x.strip() for x in lf):
+                errors.append(f"clusters[{idx}].linked_feedback_ids must be an array of non-empty strings")
+    routes = data.get("recommended_routes")
+    if not isinstance(routes, list):
+        errors.append("recommended_routes must be an array")
+    else:
+        for idx, route in enumerate(routes):
+            if not isinstance(route, dict):
+                errors.append(f"recommended_routes[{idx}] must be an object")
+                continue
+            for k in ("to_role", "priority", "objective"):
+                if k not in route:
+                    errors.append(f"recommended_routes[{idx}] missing {k}")
+            if route.get("to_role") not in roles:
+                errors.append(f"recommended_routes[{idx}].to_role invalid: {route.get('to_role')!r}")
+            if route.get("priority") not in FINDING_SEVERITIES:
+                errors.append(f"recommended_routes[{idx}].priority invalid: {route.get('priority')!r}")
+            if "objective" in route:
+                _check_non_empty_str(route["objective"], f"recommended_routes[{idx}].objective", errors)
+    return errors
+
+
+def _validate_marketing_brief_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "brief_type",
+        "comps",
+        "hooks",
+        "requires_human_approval",
+        "from_role",
+        "to_role",
+        "created_at",
+    }
+    optional = {"store_copy", "canon_check_ref", "project_id", "lifecycle_state"}
+    brief_types = {"positioning", "store_page", "trailer_beats", "festival_pitch", "launch_cadence", "bundle"}
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="game-marketing")
+    if data.get("brief_type") not in brief_types:
+        errors.append(f"invalid brief_type: {data.get('brief_type')!r}")
+    if data.get("requires_human_approval") is not True:
+        errors.append("requires_human_approval must be true")
+    hooks = data.get("hooks")
+    if not isinstance(hooks, list) or not all(isinstance(x, str) and x.strip() for x in hooks):
+        errors.append("hooks must be an array of non-empty strings")
+    comps = data.get("comps")
+    if not isinstance(comps, list):
+        errors.append("comps must be an array")
+    else:
+        for idx, comp in enumerate(comps):
+            if not isinstance(comp, dict):
+                errors.append(f"comps[{idx}] must be an object")
+                continue
+            for k in ("title", "relevance", "lesson"):
+                if k not in comp:
+                    errors.append(f"comps[{idx}] missing {k}")
+                else:
+                    _check_non_empty_str(comp[k], f"comps[{idx}].{k}", errors)
+    if "store_copy" in data and data["store_copy"] is not None:
+        sc = data["store_copy"]
+        if not isinstance(sc, dict):
+            errors.append("store_copy must be an object or null")
+        else:
+            for k in sc:
+                if k not in ("capsule", "short_description", "long_description"):
+                    errors.append(f"store_copy has unexpected property: {k}")
+    if "canon_check_ref" in data and data["canon_check_ref"] is not None:
+        if not isinstance(data["canon_check_ref"], str):
+            errors.append("canon_check_ref must be string or null")
+    return errors
+
+
+def _validate_art_direction_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "directive_type",
+        "target_milestone",
+        "affected_asset_classes",
+        "from_role",
+        "to_role",
+        "created_at",
+    }
+    optional = {"reuse_candidates", "prompt_sheet_refs", "project_id", "lifecycle_state"}
+    directive_types = {"style_lock", "palette", "silhouette", "reuse", "key_art", "trailer_visual"}
+    allowed_to = frozenset({"asset-planner", "creative-producer"})
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="art-director")
+    if data.get("directive_type") not in directive_types:
+        errors.append(f"invalid directive_type: {data.get('directive_type')!r}")
+    if data.get("target_milestone") not in LIFECYCLE_MILESTONES:
+        errors.append(f"invalid target_milestone: {data.get('target_milestone')!r}")
+    aac = data.get("affected_asset_classes")
+    if not isinstance(aac, list) or not all(isinstance(x, str) and x.strip() for x in aac):
+        errors.append("affected_asset_classes must be an array of non-empty strings")
+    to_role = data.get("to_role")
+    if to_role not in allowed_to:
+        errors.append("ArtDirectionHandoff.to_role must be asset-planner and/or creative-producer")
+    if "prompt_sheet_refs" in data:
+        ps = data["prompt_sheet_refs"]
+        if not isinstance(ps, list) or not all(isinstance(x, str) for x in ps):
+            errors.append("prompt_sheet_refs must be an array of strings")
+        else:
+            for rp in ps:
+                _, perr = normalize_repo_path(rp)
+                if perr:
+                    errors.append(f"prompt_sheet_refs: {perr}")
+    if "reuse_candidates" in data and data["reuse_candidates"] is not None:
+        rc = data["reuse_candidates"]
+        if not isinstance(rc, list):
+            errors.append("reuse_candidates must be an array or null")
+        else:
+            for idx, item in enumerate(rc):
+                if not isinstance(item, dict):
+                    errors.append(f"reuse_candidates[{idx}] must be an object")
+                    continue
+                for k in ("asset_id", "source_project_id", "rationale"):
+                    if k not in item:
+                        errors.append(f"reuse_candidates[{idx}] missing {k}")
+                    else:
+                        _check_non_empty_str(item[k], f"reuse_candidates[{idx}].{k}", errors)
+    return errors
+
+
+def _validate_canon_check_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    errors: list[str] = []
+    roles = effective_role_ids(config)
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "artifact_paths",
+        "canon_status",
+        "contradictions",
+        "proposal_tags",
+        "from_role",
+        "to_role",
+        "created_at",
+    }
+    optional = {"blocks_gate", "project_id", "lifecycle_state"}
+    canon_statuses = {"approved", "tentative", "proposal_only", "rejected"}
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    _validate_handoff_common_meta(data, roles, errors, require_from="loremaster")
+    paths = data.get("artifact_paths")
+    if not isinstance(paths, list) or len(paths) < 1:
+        errors.append("artifact_paths must be a non-empty array")
+    else:
+        for rp in paths:
+            _, perr = normalize_repo_path(rp)
+            if perr:
+                errors.append(f"artifact_paths: {perr}")
+    if data.get("canon_status") not in canon_statuses:
+        errors.append(f"invalid canon_status: {data.get('canon_status')!r}")
+    contradictions = data.get("contradictions")
+    if not isinstance(contradictions, list):
+        errors.append("contradictions must be an array")
+    else:
+        for idx, item in enumerate(contradictions):
+            if not isinstance(item, dict):
+                errors.append(f"contradictions[{idx}] must be an object")
+                continue
+            for k in ("lore_ref", "excerpt", "conflict_summary", "logged_not_merged"):
+                if k not in item:
+                    errors.append(f"contradictions[{idx}] missing {k}")
+            if item.get("logged_not_merged") is not True:
+                errors.append(f"contradictions[{idx}].logged_not_merged must be true")
+    tags = data.get("proposal_tags")
+    if not isinstance(tags, list) or not all(isinstance(x, str) for x in tags):
+        errors.append("proposal_tags must be an array of strings")
+    if "blocks_gate" in data and data["blocks_gate"] is not None:
+        if not isinstance(data["blocks_gate"], str) or not data["blocks_gate"].strip():
+            errors.append("blocks_gate must be a non-empty string or null")
+    return errors
+
+
 def validate_payload(data: dict[str, Any], config: dict[str, Any] | None = None) -> list[str]:
     """Validate a V2 handoff or telemetry JSON payload against schema & project policies."""
     if not isinstance(data, dict):
         return ["payload root must be a JSON object"]
     if "telemetry_schema_version" in data:
-        return _validate_telemetry(data)
+        return _validate_telemetry(data, config)
     kind = data.get("handoff_schema")
     if kind == "TaskHandoff":
         return _validate_task_handoff(data, config)
@@ -791,6 +1297,18 @@ def validate_payload(data: dict[str, Any], config: dict[str, Any] | None = None)
         return _validate_review_handoff(data, config)
     if kind == "PlaytestVerdictHandoff":
         return _validate_playtest_verdict_handoff(data, config)
+    if kind == "DirectorDecisionHandoff":
+        return _validate_director_decision_handoff(data, config)
+    if kind == "CriticVerdictHandoff":
+        return _validate_critic_verdict_handoff(data, config)
+    if kind == "FeedbackDigestHandoff":
+        return _validate_feedback_digest_handoff(data, config)
+    if kind == "MarketingBriefHandoff":
+        return _validate_marketing_brief_handoff(data, config)
+    if kind == "ArtDirectionHandoff":
+        return _validate_art_direction_handoff(data, config)
+    if kind == "CanonCheckHandoff":
+        return _validate_canon_check_handoff(data, config)
     return [f"unknown or missing handoff_schema / telemetry_schema_version: {kind!r}"]
 
 

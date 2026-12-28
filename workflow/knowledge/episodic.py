@@ -44,7 +44,9 @@ VALID_NOTE_KINDS: frozenset[str] = frozenset(
         "failure_postmortem",
     }
 )
-RETRACT_STEWARD_ROLES: frozenset[str] = frozenset({"coordinator", "designer", "workflow-architect"})
+RETRACT_STEWARD_ROLES: frozenset[str] = frozenset(
+    {"coordinator", "designer", "workflow-architect", "loremaster", "director-proxy"}
+)
 _DEFAULT_60D_KINDS: frozenset[str] = frozenset({"failure_postmortem", "decision_candidate"})
 _EPISODIC_BADGE = "[EPISODIC — unverified]"
 _SQLITE_IN_BATCH_SIZE = 500

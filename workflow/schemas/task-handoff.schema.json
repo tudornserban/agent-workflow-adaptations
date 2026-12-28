@@ -71,6 +71,7 @@
       ]
     },
     "selected_model": { "type": ["string", "null"] },
-    "origin": { "type": ["string", "null"] }
+    "origin": { "type": ["string", "null"] },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" }
   }
 }

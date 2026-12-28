@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentworkflowadaptations.local/schemas/marketing-brief-handoff.schema.json",
+  "title": "MarketingBriefHandoff v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "handoff_schema",
+    "schema_version",
+    "brief_type",
+    "comps",
+    "hooks",
+    "requires_human_approval",
+    "from_role",
+    "to_role",
+    "created_at"
+  ],
+  "properties": {
+    "handoff_schema": { "const": "MarketingBriefHandoff" },
+    "schema_version": { "const": 2 },
+    "brief_type": {
+      "type": "string",
+      "enum": [
+        "positioning",
+        "store_page",
+        "trailer_beats",
+        "festival_pitch",
+        "launch_cadence",
+        "bundle"
+      ]
+    },
+    "comps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "relevance", "lesson"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "relevance": { "type": "string", "minLength": 1 },
+          "lesson": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "hooks": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "store_copy": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "capsule": { "type": "string" },
+        "short_description": { "type": "string" },
+        "long_description": { "type": "string" }
+      }
+    },
+    "requires_human_approval": { "const": true },
+    "canon_check_ref": { "type": ["string", "null"] },
+    "project_id": { "type": "string", "minLength": 1 },
+    "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" },
+    "from_role": { "const": "game-marketing" },
+    "to_role": { "$ref": "common.schema.json#/$defs/role_id" },
+    "created_at": { "$ref": "common.schema.json#/$defs/iso8601_utc" }
+  }
+}

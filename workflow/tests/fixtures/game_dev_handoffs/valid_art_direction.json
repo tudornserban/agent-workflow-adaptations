@@ -1,0 +1,20 @@
+{
+  "handoff_schema": "ArtDirectionHandoff",
+  "schema_version": 2,
+  "directive_type": "palette",
+  "target_milestone": "M1",
+  "affected_asset_classes": ["ui", "characters"],
+  "reuse_candidates": [
+    {
+      "asset_id": "icon-set-core",
+      "source_project_id": "<other-sample-game>",
+      "rationale": "Neutral fantasy icons match readability targets"
+    }
+  ],
+  "prompt_sheet_refs": ["docs/art/prompt-sheets/ui-readability.md"],
+  "project_id": "<sample-game>",
+  "lifecycle_state": "M1_VERTICAL_SLICE",
+  "from_role": "art-director",
+  "to_role": "asset-planner",
+  "created_at": "2026-12-28T16:20:00Z"
+}
