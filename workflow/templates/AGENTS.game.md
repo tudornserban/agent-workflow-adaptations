@@ -21,10 +21,23 @@ You have access to Tudor's personal memory through the `memory` MCP server. Use 
 
 This repository consumes the canonical V2 workflow engine from `AgentWorkflowAdaptations` (resolved via `AGENT_WORKFLOW_ROOT` → `external/AgentWorkflowAdaptations` → `../../AgentWorkflowAdaptations` → `../AgentWorkflowAdaptations`) and configures project-specific rules in [`workflow/project.yaml`](workflow/project.yaml).
 
-- Run workflow commands via `python3 scripts/workflow.py <subcommand>` (e.g., `check-project`, `state dry-run`, `validate`, `kb-index`, `playtest verify`, `playtest critique --milestone M1 --tier budget`, `git-mr check`).
-- Follow the 6+2 FSM (`PREFLIGHT → SPEC_READY → IMPLEMENTING → VERIFYING → REVIEWING → FEATURE_READY`, with `DEBUGGING` / `ESCALATED`).
+- Run workflow commands via `python3 scripts/workflow.py <subcommand>` (e.g., `check-project`, `state dry-run`, `validate`, `lifecycle status`, `decide propose`, `feedback ingest`, `kb-index`, `playtest verify`, `playtest critique --milestone M1 --tier budget`, `bot-manifest`, `git-mr check`).
+- Follow the **engineering 6+2 FSM** (`PREFLIGHT → SPEC_READY → IMPLEMENTING → VERIFYING → REVIEWING → FEATURE_READY`, with `DEBUGGING` / `ESCALATED`) for code features under `specs/<feature_id>/`.
+- Follow the **portfolio game lifecycle FSM** (`M0_CONCEPT` → `M5_LIVE_OPS`) in `workflow/lifecycle/state.json` when `lifecycle.enabled: true` — orthogonal to engineering state; advance with `lifecycle advance` and gate IDs from [`docs/COMPLETE_GAME_DEV_WORKFLOW_SPEC.md`](../../docs/COMPLETE_GAME_DEV_WORKFLOW_SPEC.md).
 - **Lightweight tasks** (single-file doc/typo/config fixes outside protected/high-confirmation paths) may bypass full FSM ceremony while still running relevant checks and honoring Git safety flags.
 - **Honesty rules:** Never fabricate token/cost telemetry; omit unmeasured fields. Never self-approve reviews; report unrun checks honestly.
+
+## 15-role topology (global vs. local)
+
+Load canonical prompts from `<workflow_root>/workflow/agents/<role_id>.md` (15 roles). **Global** (`execution_scope: global` or `dual`): `director-proxy`, `art-director`, `loremaster`, `game-marketing`, `game-critic` — portfolio KB read, no autonomous outbound publishing. **Local engineering (unchanged):** `coordinator`, `planner`, `implementer`, `reviewer`, `infra`, `workflow-architect`. **Local creative/QA:** `designer` (systems/GDD), `playtest-lead` (feedback hub), `asset-planner`, `creative-producer`.
+
+| Concern | Owner | CLI / artifact |
+|---------|--------|----------------|
+| Cross-project taste & dispatch | `director-proxy` | `decide propose` / `decide log` → `docs/decisions/decision-log.jsonl` (+ portfolio checkout) |
+| Lifecycle phase | `director-proxy` (+ human on `M4→M5`) | `lifecycle init|status|advance` → `workflow/lifecycle/state.json` |
+| Player + AI feedback | `playtest-lead` | `feedback status|ingest|digest` → `workflow/feedback/ledger.jsonl` + `FeedbackDigestHandoff` |
+
+External bots should consume `bot-manifest.json` (from `python3 scripts/workflow.py bot-manifest`) for role prompt hashes, schema hashes, and policy fingerprints.
 
 ## Golden Architectural Rules
 

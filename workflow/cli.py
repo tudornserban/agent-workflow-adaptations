@@ -21,6 +21,7 @@ from workflow.tools import (
     check_project,
     check_upstream_divergence,
     evaluate_runs,
+    export_bot_manifest,
     git_mr,
     kb_cli,
     validate_handoff,
@@ -40,6 +41,7 @@ SUBCOMMANDS = {
     "check-project": check_project.main,
     "playtest": playtest_cli.main,
     "route": routing_cli.main,
+    "bot-manifest": export_bot_manifest.main,
 }
 
 

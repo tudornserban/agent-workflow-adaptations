@@ -46,6 +46,9 @@ from workflow.knowledge.vector_backend import (
     SqliteBlobVectorBackend,
     VectorBackend,
 )
+from workflow.feedback.ledger import ingest_adapters
+from workflow.orchestrator import feedback_cli
+from workflow.orchestrator import lifecycle_machine
 from workflow.orchestrator import state_machine
 from workflow.routing.local_offload import inspect_local_offload, record_local_failure
 from workflow.routing.registry import get_qualification_status, sync_telemetry_to_eval_store
@@ -93,6 +96,7 @@ _KB_HARVEST_ROLES = frozenset(
 )
 _SCOPE_TOKEN_ROLES = frozenset({"coordinator"})
 _ROUTE_SYNC_ROLES = frozenset({"coordinator", "workflow-architect", "planner"})
+_FEEDBACK_INGEST_ROLES = frozenset({"playtest-lead", "coordinator", "director-proxy"})
 _DEFAULT_60D_KINDS = frozenset({"failure_postmortem", "decision_candidate"})
 
 
@@ -1454,6 +1458,55 @@ class WorkspaceAgentHandlers:
         except Exception as exc:
             return json.dumps({"ok": False, "error": str(exc)})
 
+    def lifecycle_status(self, project_relative: str) -> str:
+        repo = self._project_root(project_relative)
+        if repo is None:
+            return json.dumps({"error": "invalid or missing project_relative", "path": project_relative})
+        cfg = load_project_config(repo, workflow_root=self.workflow_root)
+        lc = cfg.get("lifecycle") or {}
+        if not lc.get("enabled", False):
+            return json.dumps({"ok": True, "enabled": False, "note": "lifecycle.enabled is false"})
+        try:
+            st = lifecycle_machine.get_lifecycle_status(repo, config=cfg)
+            return json.dumps({"ok": True, "enabled": True, "status": st}, indent=2)
+        except FileNotFoundError as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+        except ValueError as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
+
+    def feedback_status(self, project_relative: str) -> str:
+        repo = self._project_root(project_relative)
+        if repo is None:
+            return json.dumps({"error": "invalid or missing project_relative", "path": project_relative})
+        cfg = load_project_config(repo, workflow_root=self.workflow_root)
+        return json.dumps({"ok": True, "result": feedback_cli.feedback_status(repo, config=cfg)}, indent=2)
+
+    def feedback_ingest(
+        self,
+        agent_role: str,
+        project_relative: str,
+        adapter_id: str = "",
+    ) -> str:
+        if agent_role not in _FEEDBACK_INGEST_ROLES:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": f"role {agent_role!r} is not allowed to ingest feedback",
+                }
+            )
+        repo = self._project_root(project_relative)
+        if repo is None:
+            return json.dumps({"ok": False, "error": f"invalid project_relative: {project_relative}"})
+        cfg = load_project_config(repo, workflow_root=self.workflow_root)
+        try:
+            result = ingest_adapters(
+                repo,
+                adapter_id=adapter_id.strip() or None,
+                config=cfg,
+            )
+            return json.dumps({"ok": True, "result": result}, indent=2)
+        except ValueError as exc:
+            return json.dumps({"ok": False, "error": str(exc)})
 
 def create_mcp_server() -> Any:
     try:
@@ -1504,6 +1557,11 @@ def create_mcp_server() -> Any:
     server.tool()(handlers.route_sync_telemetry)
     server.tool()(handlers.route_local_status)
     server.tool()(handlers.route_report_local_failure)
+
+    # Lifecycle & feedback hub (3)
+    server.tool()(handlers.lifecycle_status)
+    server.tool()(handlers.feedback_status)
+    server.tool()(handlers.feedback_ingest)
     return server
 
 
