@@ -27,8 +27,29 @@ ROLE_IDS = frozenset(
         "creative-producer",
         "infra",
         "workflow-architect",
+        "director-proxy",
+        "art-director",
+        "loremaster",
+        "game-marketing",
+        "game-critic",
+        "playtest-lead",
     }
 )
+LIFECYCLE_STATES = frozenset(
+    {
+        "M0_CONCEPT",
+        "M1_VERTICAL_SLICE",
+        "M2_PRODUCTION",
+        "M3_PLAYTEST_POLISH",
+        "M4_LAUNCH_PREP",
+        "M5_LIVE_OPS",
+        "PAUSED",
+        "ESCALATED",
+        "ARCHIVED",
+    }
+)
+DECISION_SCOPES = frozenset({"local", "portfolio", "both"})
+RISK_CLASSES = frozenset({"low", "medium", "high"})
 WORKFLOW_STATES = frozenset(
     {
         "PREFLIGHT",
@@ -42,7 +63,20 @@ WORKFLOW_STATES = frozenset(
     }
 )
 TASK_DIFFICULTIES = frozenset({"trivial", "low", "medium", "high", "critical"})
-TASK_TYPES = frozenset({"coordination", "planning", "coding", "debugging", "review", "design"})
+TASK_TYPES = frozenset(
+    {
+        "coordination",
+        "planning",
+        "coding",
+        "debugging",
+        "review",
+        "design",
+        "critique",
+        "marketing",
+        "canon",
+        "feedback",
+    }
+)
 MODEL_TIERS = frozenset({"nano", "fast", "balanced", "reasoning", "frontier"})
 CONTEXT_PACKS = frozenset({"minimal", "standard", "deep"})
 ISO8601_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$")
@@ -417,6 +451,95 @@ def _validate_review_handoff(data: dict[str, Any], config: dict[str, Any] | None
     return errors
 
 
+def _validate_director_decision_handoff(data: dict[str, Any], config: dict[str, Any] | None) -> list[str]:
+    del config
+    errors: list[str] = []
+    required = {
+        "handoff_schema",
+        "schema_version",
+        "decision_id",
+        "scope",
+        "domain",
+        "question",
+        "options",
+        "chosen_option_id",
+        "confidence",
+        "auto_resolved",
+        "escalated",
+        "from_role",
+        "to_role",
+        "created_at",
+        "project_id",
+        "lifecycle_state",
+    }
+    optional = {
+        "override_of",
+        "preference_citations",
+        "evidence_refs",
+        "risk_class",
+        "director_proxy_run_id",
+    }
+    for key in sorted(required - set(data.keys())):
+        errors.append(f"missing required field: {key}")
+    for key in sorted(set(data.keys()) - required - optional):
+        errors.append(f"unexpected property: {key}")
+    if data.get("handoff_schema") != "DirectorDecisionHandoff":
+        errors.append("handoff_schema must be 'DirectorDecisionHandoff'")
+    if data.get("schema_version") != 2:
+        errors.append("schema_version must be 2")
+    for f in ("decision_id", "domain", "question", "chosen_option_id", "project_id"):
+        if f in data:
+            _check_non_empty_str(data[f], f, errors)
+    if data.get("scope") not in DECISION_SCOPES:
+        errors.append(f"invalid scope: {data.get('scope')!r}")
+    conf = data.get("confidence")
+    if not isinstance(conf, (int, float)) or isinstance(conf, bool) or conf < 0 or conf > 1:
+        errors.append("confidence must be a number between 0 and 1")
+    if "auto_resolved" in data and not isinstance(data["auto_resolved"], bool):
+        errors.append("auto_resolved must be boolean")
+    if "escalated" in data and not isinstance(data["escalated"], bool):
+        errors.append("escalated must be boolean")
+    if data.get("from_role") != "director-proxy":
+        errors.append("from_role must be 'director-proxy'")
+    if data.get("to_role") not in ROLE_IDS:
+        errors.append(f"invalid to_role: {data.get('to_role')!r}")
+    if "created_at" in data:
+        _check_iso8601(data["created_at"], "created_at", errors)
+    if data.get("lifecycle_state") not in LIFECYCLE_STATES:
+        errors.append(f"invalid lifecycle_state: {data.get('lifecycle_state')!r}")
+    options = data.get("options")
+    if not isinstance(options, list) or len(options) < 1:
+        errors.append("options must be a non-empty array")
+    else:
+        chosen = str(data.get("chosen_option_id", ""))
+        option_ids: set[str] = set()
+        for i, opt in enumerate(options):
+            if not isinstance(opt, dict):
+                errors.append(f"options[{i}] must be an object")
+                continue
+            for k in ("id", "label", "summary"):
+                if k not in opt:
+                    errors.append(f"options[{i}] missing {k}")
+                elif not isinstance(opt[k], str) or not opt[k].strip():
+                    errors.append(f"options[{i}].{k} must be a non-empty string")
+            if isinstance(opt.get("id"), str):
+                option_ids.add(opt["id"])
+        if chosen and chosen not in option_ids:
+            errors.append("chosen_option_id must match an options[].id")
+    if "risk_class" in data and data["risk_class"] is not None:
+        if str(data["risk_class"]).lower() not in RISK_CLASSES:
+            errors.append(f"invalid risk_class: {data['risk_class']!r}")
+    for arr_name in ("preference_citations", "evidence_refs"):
+        if arr_name in data:
+            v = data[arr_name]
+            if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+                errors.append(f"{arr_name} must be an array of strings")
+    if "override_of" in data and data["override_of"] is not None:
+        if not isinstance(data["override_of"], str) or not data["override_of"].strip():
+            errors.append("override_of must be string or null")
+    return errors
+
+
 def _validate_telemetry(data: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     required = {
@@ -453,6 +576,9 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
         "module_id",
         "task_type",
         "origin",
+        "lifecycle_state",
+        "handoff_schema_emitted",
+        "portfolio_scoped",
     }
     for key in sorted(required - set(data.keys())):
         errors.append(f"missing required field: {key}")
@@ -515,9 +641,15 @@ def _validate_telemetry(data: dict[str, Any]) -> list[str]:
     if "task_type" in data and data["task_type"] is not None:
         if not isinstance(data["task_type"], str) or data["task_type"] not in TASK_TYPES:
             errors.append(f"invalid task_type: {data['task_type']!r}")
-    for opt_str in ("actual_model", "module_id", "origin"):
+    for opt_str in ("actual_model", "module_id", "origin", "handoff_schema_emitted"):
         if opt_str in data and data[opt_str] is not None and not isinstance(data[opt_str], str):
             errors.append(f"{opt_str} must be string or null")
+    if "lifecycle_state" in data and data["lifecycle_state"] is not None:
+        if data["lifecycle_state"] not in LIFECYCLE_STATES:
+            errors.append(f"invalid lifecycle_state: {data['lifecycle_state']!r}")
+    if "portfolio_scoped" in data and data["portfolio_scoped"] is not None:
+        if not isinstance(data["portfolio_scoped"], bool):
+            errors.append("portfolio_scoped must be boolean or null")
     return errors
 
 
@@ -791,6 +923,8 @@ def validate_payload(data: dict[str, Any], config: dict[str, Any] | None = None)
         return _validate_review_handoff(data, config)
     if kind == "PlaytestVerdictHandoff":
         return _validate_playtest_verdict_handoff(data, config)
+    if kind == "DirectorDecisionHandoff":
+        return _validate_director_decision_handoff(data, config)
     return [f"unknown or missing handoff_schema / telemetry_schema_version: {kind!r}"]
 
 

@@ -11,6 +11,9 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from workflow.orchestrator import state_machine
+from workflow.orchestrator import decision_log as decide_cli
+from workflow.orchestrator import feedback_cli
+from workflow.orchestrator import lifecycle_machine as lifecycle_cli
 from workflow.playtest import cli as playtest_cli
 from workflow.routing import cli as routing_cli
 from workflow.tools import (
@@ -25,6 +28,9 @@ from workflow.tools import (
 
 SUBCOMMANDS = {
     "state": state_machine.main,
+    "lifecycle": lifecycle_cli.main,
+    "decide": decide_cli.main,
+    "feedback": feedback_cli.main,
     "validate": validate_handoff.main,
     "eval": evaluate_runs.main,
     "kb-index": build_knowledge_index.main,
@@ -48,10 +54,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("subargs", nargs=argparse.REMAINDER, help="Arguments forwarded to the subcommand")
     args = parser.parse_args(argv)
 
-    forwarded: list[str] = ["--repo-root", args.repo_root]
-    if args.workflow_root and args.subcommand != "divergence":
-        forwarded.extend(["--workflow-root", args.workflow_root])
-    forwarded.extend(args.subargs)
+    forwarded = list(args.subargs)
+    prefix: list[str] = []
+    if "--repo-root" not in forwarded:
+        prefix.extend(["--repo-root", args.repo_root])
+    if args.workflow_root and args.subcommand != "divergence" and "--workflow-root" not in forwarded:
+        prefix.extend(["--workflow-root", args.workflow_root])
+    forwarded = prefix + forwarded
     return int(SUBCOMMANDS[args.subcommand](forwarded))
 
 
