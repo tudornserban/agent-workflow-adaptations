@@ -121,6 +121,9 @@ roles:
     execution_scope: global
     default_tier: balanced
     can_read: ["*"]
+    # Relative to the enabled portfolio checkout, independent of local docs.
+    portfolio_write_files: ["docs/assets/reuse-registry.yaml"]
+    portfolio_write_dirs: ["docs/art/style-guides"]
     can_write: ["docs/art/", "docs/asset-briefs/"]
     forbidden_write: ["src/", "tests/", "core/", "client/", "Source/", "app/src/", "assets/", "data/"]
     knowledge_read:
