@@ -56,6 +56,10 @@
       }
     },
     "requires_human_approval": { "const": true },
+    "publishing_mode": {
+      "type": "string",
+      "enum": ["headless_cli", "human_handover", "browser_automation"]
+    },
     "canon_check_ref": { "type": ["string", "null"] },
     "project_id": { "type": "string", "minLength": 1 },
     "lifecycle_state": { "$ref": "common.schema.json#/$defs/lifecycle_state" },
