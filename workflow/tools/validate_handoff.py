@@ -164,6 +164,32 @@ def effective_role_ids(config: dict[str, Any] | None) -> frozenset[str]:
     return ROLE_IDS
 
 
+def _art_director_write_allowed(norm: str, config: dict[str, Any], role: dict[str, Any]) -> bool:
+    """Limit declared write scopes even when general strict mode is disabled."""
+    portfolio = config.get("portfolio") or {}
+    mount, error = normalize_repo_path(portfolio.get("portfolio_checkout") or "external/portfolio")
+    if error or not mount:
+        return False
+    # Reject aliases through symlinks, including links inside otherwise allowed docs.
+    repo = (config.get("_meta") or {}).get("repo_root")
+    if repo:
+        target = Path(repo).resolve() / norm
+        try:
+            if target.resolve() != target:
+                return False
+        except (OSError, RuntimeError):
+            return False
+    if not _matches_prefix_ci(norm, mount):
+        return any(_matches_prefix_ci(norm, prefix) for prefix in role.get("can_write", []))
+    if portfolio.get("enabled") is not True or not norm.startswith(mount + "/"):
+        return False
+    relative = norm[len(mount) + 1:]
+    if relative in role.get("portfolio_write_files", []):
+        return True
+    return any(relative == directory or relative.startswith(directory + "/")
+               for directory in role.get("portfolio_write_dirs", []))
+
+
 def _check_write_paths(
     paths: list[str],
     role_name: str,
@@ -194,7 +220,10 @@ def _check_write_paths(
                 errors.append(
                     f"{field_label}: path {raw!r} violates role {role_name!r} forbidden_write {pref!r}"
                 )
-        if strict_can_write and role_can_write and "*" not in role_can_write:
+        if role_name == "art-director" and config is not None:
+            if not _art_director_write_allowed(norm, config, role_cfg):
+                errors.append(f"{field_label}: path {raw!r} is outside art-director write scope")
+        elif strict_can_write and role_can_write and "*" not in role_can_write:
             if not any(_matches_prefix_ci(norm, allow) for allow in role_can_write):
                 errors.append(
                     f"{field_label}: path {raw!r} is outside role {role_name!r} can_write allowlist"
