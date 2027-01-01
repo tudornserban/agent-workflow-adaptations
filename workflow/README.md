@@ -104,3 +104,35 @@ python3 workflow/cli.py --repo-root <repo> check-project
 ```bash
 python3 -m unittest discover -s workflow/tests -v
 ```
+
+## Asset production preview planner
+
+Run from the framework checkout with Python 3.10+.
+
+~~~sh
+python3 workflow/cli.py assets probe
+python3 workflow/cli.py assets plan request.json
+python3 workflow/cli.py assets qualify measurements.json
+~~~
+
+Probe reports the current host and executable visibility. Confirm available accelerator memory and runtime compatibility independently. The planner consumes a trusted snapshot, prints JSON and performs no generation, remote discovery, spending, publication or lifecycle transition. Exit 2 means blocked or overrun, 1 means invalid input. Keep these records private.
+
+~~~json
+{
+  "job": {"class":"badge", "format":"png", "controls":["outline"], "local_only":true,
+          "memory_mb":512, "budget":0, "deadline_s":10},
+  "inventory": {"profiles":[
+    {"id":"vector", "host":"desktop", "runtime":"svg-1", "revision":"r1", "profile":"64px",
+     "class":"badge", "formats":["png"], "controls":["outline"], "local":true,
+     "available":true, "rights_ok":true, "qualified":true, "fresh":true,
+     "memory_mb":40, "cost":0, "seconds":2}
+  ]},
+  "events":[]
+}
+~~~
+
+The trusted caller owns policy, approval, profile health and qualifications. Do not accept those fields from generated briefs. Encode size, duration and other required capabilities as exact controls. Rank by expected cost per accepted output, then time and ID. Positive cost requires job.paid_approved true. Local-only defaults on. An optional job.role and job.brief invoke AW design routing using inventory.agents keyed by origin, inventory.origin for nonprivate jobs, and optional inventory.excluded. The agent pool must be pre-discovered. Keep local-only inputs local throughout review.
+
+Persist the input and append events in order. Send the returned pin and selected ID as pin and adapter on the worker event with actual cost, seconds and status (failed, timeout, oom or produced). Produced requires an output sha256. Submit a separate review with matching pin and sha256 and status accepted or rejected. Re-run plan after each event. The caller verifies bytes and authenticates reviewer decisions. At most one alternate is offered. Carry returned failures into the next job's inventory, never mutate an in-flight snapshot. Two consecutive worker failures open a breaker per ID, host, runtime, revision and profile. Clear only after a healthy probe. A changed input or selected agent invalidates old events. The final accepted_preview state is internal only.
+
+Qualify takes an array of ten unique paired briefs per class. Each row has brief, policy_ok, memory_ok, control_s and three attempts with distinct seed, accepted and total_s including repairs and review. Count all trial seconds per accepted output within each brief, adding the control for a wholly failed brief. Require 24 of 30, lower median time and no policy or memory failures for manual review. This command never grants approval. See workflow/tests/test_asset_production.py for replay and rejection examples.

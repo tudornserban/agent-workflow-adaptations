@@ -11,6 +11,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from workflow.orchestrator import state_machine
+from workflow.orchestrator import asset_production
 from workflow.orchestrator import decision_log as decide_cli
 from workflow.orchestrator import feedback_cli
 from workflow.orchestrator import lifecycle_machine as lifecycle_cli
@@ -28,6 +29,7 @@ from workflow.tools import (
 )
 
 SUBCOMMANDS = {
+    "assets": asset_production.main,
     "state": state_machine.main,
     "lifecycle": lifecycle_cli.main,
     "decide": decide_cli.main,
