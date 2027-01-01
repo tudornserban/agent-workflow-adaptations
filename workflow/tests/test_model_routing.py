@@ -591,6 +591,26 @@ class TestModelRoutingAndEvals(unittest.TestCase):
             self.assertTrue(probe_res["local_offload_tripped"])
             self.assertTrue(effective_local_offload_status(cfg, eval_store_path=store)["tripped"])
 
+    def test_probe_regression_does_not_trip_breaker_when_another_local_model_is_qualified(self) -> None:
+        cfg = _make_cfg()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Path(tmp) / "model-evals.json"
+            # qwen2.5-coder:14b is already qualified in the seed registry; evaluating
+            # llama3.2:latest and having it fail all allowed tasks must NOT trip the
+            # global local_offload circuit breaker.
+            probe_res = run_eval_suite(
+                config=cfg,
+                models=["llama3.2:latest"],
+                adapter="api",
+                task_types=["coding", "coordination", "design"],
+                eval_store_path=store,
+                invoker=lambda prov, mid, sp, up: "not json",
+            )
+            self.assertFalse(probe_res["local_offload_tripped"])
+            status = effective_local_offload_status(cfg, eval_store_path=store)
+            self.assertFalse(status["tripped"])
+            self.assertTrue(status["effective_enabled"])
+
 
 if __name__ == "__main__":
     unittest.main()

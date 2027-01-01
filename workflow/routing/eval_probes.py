@@ -473,16 +473,19 @@ def run_eval_suite(
         update_registry=update_registry,
     )
 
-    # Auto-trip local_offload circuit breaker on repeated local probe errors or total failure across allowed tasks.
+    # Auto-trip local_offload circuit breaker on repeated local probe errors or total failure across allowed tasks
+    # when no other local model remains qualified for local offload.
     from workflow.routing.local_offload import get_local_offload_policy, record_local_failure
-    from workflow.routing.registry import get_eval_policy
+    from workflow.routing.registry import evaluate_model_qualification, get_eval_policy
 
     lo_policy = get_local_offload_policy(config)
     cb = lo_policy.get("circuit_breaker") or {}
     trip_after = max(1, int(cb.get("consecutive_failures_trip", 2)))
     allowed_types = {str(t).strip().lower() for t in (lo_policy.get("allowed_task_types") or [])}
-    min_scores = (get_eval_policy(config).get("min_composite_score_by_task_type") or {})
+    eval_policy = get_eval_policy(config)
+    min_scores = eval_policy.get("min_composite_score_by_task_type") or {}
     local_offload_tripped = False
+    failed_local_evals: list[tuple[str, list[str]]] = []
 
     for model_id, provider in target_models:
         if provider != "local":
@@ -503,14 +506,34 @@ def run_eval_suite(
         if eval_allowed and all(
             float(t_map[tt].get("score", 0.0)) < float(min_scores.get(tt, 0.75)) for tt in eval_allowed
         ):
-            res_trip = record_local_failure(
-                config,
-                model_id=model_id,
-                reason=f"failed all evaluated allowed_task_types={sorted(eval_allowed)}",
-                kind="probe_regression",
-                eval_store_path=eval_store_path,
-            )
-            local_offload_tripped = local_offload_tripped or bool(res_trip.get("tripped"))
+            failed_local_evals.append((model_id, sorted(eval_allowed)))
+
+    if failed_local_evals:
+        failed_ids = {mid for mid, _ in failed_local_evals}
+        merged_reg = load_merged_registry(config, eval_store_path=eval_store_path)
+        other_qualified_local = False
+        for mid, entry in (merged_reg.get("models") or {}).items():
+            if mid in failed_ids or not isinstance(entry, dict):
+                continue
+            is_local = str(entry.get("provider") or "").lower() == "local" or (":" in str(mid))
+            if not is_local:
+                continue
+            if any(
+                evaluate_model_qualification(entry, tt, eval_policy)["status"] == "qualified"
+                for tt in allowed_types
+            ):
+                other_qualified_local = True
+                break
+        if not other_qualified_local:
+            for model_id, eval_allowed in failed_local_evals:
+                res_trip = record_local_failure(
+                    config,
+                    model_id=model_id,
+                    reason=f"failed all evaluated allowed_task_types={eval_allowed}",
+                    kind="probe_regression",
+                    eval_store_path=eval_store_path,
+                )
+                local_offload_tripped = local_offload_tripped or bool(res_trip.get("tripped"))
 
     return {
         "ok": len(errors) == 0,
