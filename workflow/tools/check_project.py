@@ -144,6 +144,71 @@ VALID_CONSISTENCY_RISKS = frozenset({"low", "medium", "high"})
 VALID_FIT_VERDICTS = frozenset({"direct_fit", "needs_adaptation", "prototype_only", "rejected"})
 VALID_PERMANENCE_SCOPES = frozenset({"none", "game", "universe"})
 ASSET_ID_RE = re.compile(r"^[a-z0-9-]+:[a-z0-9_]+:[a-z0-9-]+$")
+SHA256_HEX_RE = re.compile(r"^[a-f0-9]{64}$")
+
+VALID_ROTOSCOPE_MODES = frozenset(
+    {
+        "reference_only",
+        "video_to_mocap",
+        "traced_2d",
+        "propagated_2d",
+        "generative_video",
+        "engine_render",
+        "fully_automated_2d",
+    }
+)
+VALID_CAPTURE_SOURCE_TYPES = frozenset(
+    {"self_filmed", "third_party_filmed", "licensed_stock", "engine_render"}
+)
+VALID_CONSENT_STATUSES = frozenset({"not_required", "pending", "cleared", "withdrawn"})
+VALID_SERVICE_TIERS = frozenset({"local", "paid"})
+VALID_SERVICE_QUALIFICATIONS = frozenset({"qualified", "untested", "rejected"})
+VALID_HUMAN_REVIEW_POLICIES = frozenset({"required", "sampled", "waived"})
+VALID_REVIEW_GATE_VALUES = frozenset({"pending", "pass", "fail"})
+VALID_REVIEW_GATE_VALUES_WITH_WAIVED = frozenset({"pending", "pass", "fail", "waived"})
+
+ROTOSCOPE_TOP_KEYS = frozenset(
+    {"mode", "captures", "likeness", "style_lock", "tools", "generative_ai_used", "review"}
+)
+ROTOSCOPE_TOP_REQUIRED = ROTOSCOPE_TOP_KEYS
+CAPTURE_KEYS = frozenset({"capture_id", "source_type", "sha256", "private_storage_ref", "fps"})
+CAPTURE_REQUIRED = CAPTURE_KEYS
+TOOL_KEYS = frozenset({"name", "version", "license", "weights_sha256", "service"})
+TOOL_REQUIRED = frozenset({"name", "version", "license", "service"})
+SERVICE_KEYS = frozenset({"tier", "qualification"})
+SERVICE_REQUIRED = SERVICE_KEYS
+LIKENESS_KEYS = frozenset(
+    {
+        "consent_status",
+        "consent_ref",
+        "subject_is_minor",
+        "guardian_consent_ref",
+        "recognizable",
+        "cloud_processing_allowed",
+        "opt_ins",
+    }
+)
+LIKENESS_REQUIRED = frozenset(
+    {"consent_status", "recognizable", "cloud_processing_allowed", "opt_ins"}
+)
+OPT_IN_KEYS = frozenset(
+    {"commercial_game", "trailers", "cross_project_reuse", "cloud_processing", "model_training"}
+)
+OPT_IN_REQUIRED = OPT_IN_KEYS
+STYLE_LOCK_KEYS = frozenset({"art_bible_path", "art_bible_commit", "palette_ref", "target_fps"})
+STYLE_LOCK_REQUIRED = STYLE_LOCK_KEYS
+REVIEW_KEYS = frozenset(
+    {
+        "human_review_policy",
+        "waiver_ref",
+        "human_keyframe_pass",
+        "final_human_pass",
+        "temporal_consistency",
+        "silhouette_readability",
+        "anti_ai_look",
+    }
+)
+REVIEW_REQUIRED = frozenset({"human_review_policy"})
 
 MANIFEST_TOP_KEYS = frozenset(
     {"schema_version", "project_id", "project_name", "universe", "updated_at", "target_milestone", "assets"}
@@ -171,6 +236,7 @@ ASSET_ENTRY_KEYS = frozenset(
         "provenance",
         "tags",
         "feature_refs",
+        "rotoscope",
     }
 )
 ASSET_ENTRY_REQUIRED = frozenset(
@@ -521,6 +587,252 @@ def _validate_playtest_block(pt: Any, errors: list[str]) -> None:
                     errors.append("playtest.fsm_hooks.aspect2_trigger_gates must be a list of non-empty strings")
 
 
+def _validate_rotoscope_block(block: Any, ctx: str, errors: list[str]) -> None:
+    if not isinstance(block, dict):
+        errors.append(f"{ctx}.rotoscope must be a mapping")
+        return
+    for rk in block:
+        if rk not in ROTOSCOPE_TOP_KEYS:
+            errors.append(f"{ctx}.rotoscope: unknown key: {rk}")
+    for rreq in sorted(ROTOSCOPE_TOP_REQUIRED):
+        if rreq not in block:
+            errors.append(f"{ctx}.rotoscope: missing required field: {rreq}")
+
+    if "mode" in block and not _in_enum(block["mode"], VALID_ROTOSCOPE_MODES):
+        errors.append(f"{ctx}.rotoscope.mode must be one of {sorted(VALID_ROTOSCOPE_MODES)}")
+
+    if "generative_ai_used" in block and not isinstance(block["generative_ai_used"], bool):
+        errors.append(f"{ctx}.rotoscope.generative_ai_used must be a boolean")
+
+    captures = block.get("captures")
+    if "captures" in block:
+        if not isinstance(captures, list) or len(captures) < 1:
+            errors.append(f"{ctx}.rotoscope.captures must be a non-empty list")
+        else:
+            for cidx, cap in enumerate(captures):
+                cctx = f"{ctx}.rotoscope.captures[{cidx}]"
+                if not isinstance(cap, dict):
+                    errors.append(f"{cctx} must be a mapping")
+                    continue
+                for ck in cap:
+                    if ck not in CAPTURE_KEYS:
+                        errors.append(f"{cctx}: unknown key: {ck}")
+                for creq in sorted(CAPTURE_REQUIRED):
+                    if creq not in cap:
+                        errors.append(f"{cctx}: missing required field: {creq}")
+                if "source_type" in cap and not _in_enum(cap["source_type"], VALID_CAPTURE_SOURCE_TYPES):
+                    errors.append(f"{cctx}.source_type must be one of {sorted(VALID_CAPTURE_SOURCE_TYPES)}")
+                if "capture_id" in cap and not _is_non_empty_str(cap.get("capture_id")):
+                    errors.append(f"{cctx}.capture_id must be a non-empty string")
+                sha = cap.get("sha256")
+                if "sha256" in cap and (not isinstance(sha, str) or not SHA256_HEX_RE.match(sha)):
+                    errors.append(f"{cctx}.sha256 must be 64 lowercase hex characters")
+                if "private_storage_ref" in cap and not _is_non_empty_str(cap.get("private_storage_ref")):
+                    errors.append(f"{cctx}.private_storage_ref must be a non-empty string")
+                fps = cap.get("fps")
+                if "fps" in cap and (not isinstance(fps, (int, float)) or fps <= 0):
+                    errors.append(f"{cctx}.fps must be a number > 0")
+
+    likeness = block.get("likeness")
+    if "likeness" in block:
+        if not isinstance(likeness, dict):
+            errors.append(f"{ctx}.rotoscope.likeness must be a mapping")
+        else:
+            for lk in likeness:
+                if lk not in LIKENESS_KEYS:
+                    errors.append(f"{ctx}.rotoscope.likeness: unknown key: {lk}")
+            for lreq in sorted(LIKENESS_REQUIRED):
+                if lreq not in likeness:
+                    errors.append(f"{ctx}.rotoscope.likeness: missing required field: {lreq}")
+            if "consent_status" in likeness and not _in_enum(likeness["consent_status"], VALID_CONSENT_STATUSES):
+                errors.append(
+                    f"{ctx}.rotoscope.likeness.consent_status must be one of {sorted(VALID_CONSENT_STATUSES)}"
+                )
+            for ref_key in ("consent_ref", "guardian_consent_ref"):
+                if ref_key in likeness and likeness[ref_key] is not None and not _is_non_empty_str(likeness[ref_key]):
+                    errors.append(f"{ctx}.rotoscope.likeness.{ref_key} must be a non-empty string or null")
+            for bool_key in ("recognizable", "cloud_processing_allowed", "subject_is_minor"):
+                if bool_key in likeness and not isinstance(likeness[bool_key], bool):
+                    errors.append(f"{ctx}.rotoscope.likeness.{bool_key} must be a boolean")
+            if likeness.get("subject_is_minor") is True and not _is_non_empty_str(likeness.get("guardian_consent_ref")):
+                errors.append(
+                    f"{ctx}.rotoscope.likeness.guardian_consent_ref is required when subject_is_minor is true"
+                )
+            opt_ins = likeness.get("opt_ins")
+            if "opt_ins" in likeness:
+                if not isinstance(opt_ins, dict):
+                    errors.append(f"{ctx}.rotoscope.likeness.opt_ins must be a mapping")
+                else:
+                    for ok in opt_ins:
+                        if ok not in OPT_IN_KEYS:
+                            errors.append(f"{ctx}.rotoscope.likeness.opt_ins: unknown key: {ok}")
+                    for oreq in sorted(OPT_IN_REQUIRED):
+                        if oreq not in opt_ins:
+                            errors.append(f"{ctx}.rotoscope.likeness.opt_ins: missing required field: {oreq}")
+                    for okey in OPT_IN_KEYS:
+                        if okey in opt_ins and not isinstance(opt_ins[okey], bool):
+                            errors.append(f"{ctx}.rotoscope.likeness.opt_ins.{okey} must be a boolean")
+
+    style_lock = block.get("style_lock")
+    if "style_lock" in block:
+        if not isinstance(style_lock, dict):
+            errors.append(f"{ctx}.rotoscope.style_lock must be a mapping")
+        else:
+            for sk in style_lock:
+                if sk not in STYLE_LOCK_KEYS:
+                    errors.append(f"{ctx}.rotoscope.style_lock: unknown key: {sk}")
+            for sreq in sorted(STYLE_LOCK_REQUIRED):
+                if sreq not in style_lock:
+                    errors.append(f"{ctx}.rotoscope.style_lock: missing required field: {sreq}")
+            for path_key in ("art_bible_path", "palette_ref"):
+                if path_key in style_lock:
+                    _, perr = normalize_repo_path(style_lock[path_key])
+                    if perr:
+                        errors.append(f"{ctx}.rotoscope.style_lock.{path_key}: {perr}")
+            if "art_bible_commit" in style_lock and not _is_non_empty_str(style_lock.get("art_bible_commit")):
+                errors.append(f"{ctx}.rotoscope.style_lock.art_bible_commit must be a non-empty string")
+            tfps = style_lock.get("target_fps")
+            if "target_fps" in style_lock and (not isinstance(tfps, (int, float)) or tfps <= 0):
+                errors.append(f"{ctx}.rotoscope.style_lock.target_fps must be a number > 0")
+
+    tools = block.get("tools")
+    if "tools" in block:
+        if not isinstance(tools, list) or len(tools) < 1:
+            errors.append(f"{ctx}.rotoscope.tools must be a non-empty list")
+        else:
+            paid_tools = False
+            for tidx, tool in enumerate(tools):
+                tctx = f"{ctx}.rotoscope.tools[{tidx}]"
+                if not isinstance(tool, dict):
+                    errors.append(f"{tctx} must be a mapping")
+                    continue
+                for tk in tool:
+                    if tk not in TOOL_KEYS:
+                        errors.append(f"{tctx}: unknown key: {tk}")
+                for treq in sorted(TOOL_REQUIRED):
+                    if treq not in tool:
+                        errors.append(f"{tctx}: missing required field: {treq}")
+                for tstr in ("name", "version", "license"):
+                    if tstr in tool and not _is_non_empty_str(tool[tstr]):
+                        errors.append(f"{tctx}.{tstr} must be a non-empty string")
+                wsha = tool.get("weights_sha256")
+                if "weights_sha256" in tool and wsha is not None:
+                    if not isinstance(wsha, str) or not SHA256_HEX_RE.match(wsha):
+                        errors.append(f"{tctx}.weights_sha256 must be 64 lowercase hex characters or null")
+                svc = tool.get("service")
+                if "service" in tool:
+                    if not isinstance(svc, dict):
+                        errors.append(f"{tctx}.service must be a mapping")
+                    else:
+                        for sk in svc:
+                            if sk not in SERVICE_KEYS:
+                                errors.append(f"{tctx}.service: unknown key: {sk}")
+                        for sreq in sorted(SERVICE_REQUIRED):
+                            if sreq not in svc:
+                                errors.append(f"{tctx}.service: missing required field: {sreq}")
+                        if "tier" in svc and not _in_enum(svc["tier"], VALID_SERVICE_TIERS):
+                            errors.append(f"{tctx}.service.tier must be one of {sorted(VALID_SERVICE_TIERS)}")
+                        if "qualification" in svc and not _in_enum(svc["qualification"], VALID_SERVICE_QUALIFICATIONS):
+                            errors.append(
+                                f"{tctx}.service.qualification must be one of {sorted(VALID_SERVICE_QUALIFICATIONS)}"
+                            )
+                        if svc.get("tier") == "paid":
+                            paid_tools = True
+            if paid_tools and isinstance(likeness, dict):
+                if not likeness.get("cloud_processing_allowed"):
+                    errors.append(
+                        f"{ctx}.rotoscope: paid service tools require likeness.cloud_processing_allowed true"
+                    )
+                opt = likeness.get("opt_ins") if isinstance(likeness.get("opt_ins"), dict) else {}
+                if opt and not opt.get("cloud_processing"):
+                    errors.append(
+                        f"{ctx}.rotoscope: paid service tools require likeness.opt_ins.cloud_processing true"
+                    )
+
+    review = block.get("review")
+    if "review" in block:
+        if not isinstance(review, dict):
+            errors.append(f"{ctx}.rotoscope.review must be a mapping")
+        else:
+            for rvk in review:
+                if rvk not in REVIEW_KEYS:
+                    errors.append(f"{ctx}.rotoscope.review: unknown key: {rvk}")
+            for rvreq in sorted(REVIEW_REQUIRED):
+                if rvreq not in review:
+                    errors.append(f"{ctx}.rotoscope.review: missing required field: {rvreq}")
+            if "human_review_policy" in review and not _in_enum(
+                review["human_review_policy"], VALID_HUMAN_REVIEW_POLICIES
+            ):
+                errors.append(
+                    f"{ctx}.rotoscope.review.human_review_policy must be one of {sorted(VALID_HUMAN_REVIEW_POLICIES)}"
+                )
+            if "waiver_ref" in review and review["waiver_ref"] is not None and not _is_non_empty_str(review["waiver_ref"]):
+                errors.append(f"{ctx}.rotoscope.review.waiver_ref must be a non-empty string or null")
+            if review.get("human_review_policy") == "waived" and not _is_non_empty_str(review.get("waiver_ref")):
+                errors.append(f"{ctx}.rotoscope.review.waiver_ref is required when human_review_policy is 'waived'")
+            for gate_key in ("temporal_consistency", "silhouette_readability", "anti_ai_look"):
+                if gate_key in review and not _in_enum(review[gate_key], VALID_REVIEW_GATE_VALUES):
+                    errors.append(
+                        f"{ctx}.rotoscope.review.{gate_key} must be one of {sorted(VALID_REVIEW_GATE_VALUES)}"
+                    )
+            for human_gate in ("human_keyframe_pass", "final_human_pass"):
+                if human_gate in review and not _in_enum(review[human_gate], VALID_REVIEW_GATE_VALUES_WITH_WAIVED):
+                    errors.append(
+                        f"{ctx}.rotoscope.review.{human_gate} must be one of {sorted(VALID_REVIEW_GATE_VALUES_WITH_WAIVED)}"
+                    )
+
+
+def _rotoscope_ready_errors(ctx: str, rotoscope: dict[str, Any]) -> list[str]:
+    """Blocking readiness checks for rotoscope-backed assets (status ready)."""
+    out: list[str] = []
+    likeness = rotoscope.get("likeness")
+    if not isinstance(likeness, dict):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires rotoscope.likeness")
+        return out
+    cstatus = likeness.get("consent_status")
+    if cstatus in ("pending", "withdrawn"):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires cleared consent (got {cstatus!r})")
+    if cstatus == "cleared" and not _is_non_empty_str(likeness.get("consent_ref")):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires consent_ref when consent_status is 'cleared'")
+    if cstatus not in ("not_required", "cleared"):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires consent_status 'cleared' or 'not_required'")
+
+    if likeness.get("subject_is_minor") is True and not _is_non_empty_str(likeness.get("guardian_consent_ref")):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires guardian_consent_ref for minor subjects")
+
+    if not isinstance(rotoscope.get("style_lock"), dict):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires rotoscope.style_lock")
+
+    review = rotoscope.get("review")
+    if not isinstance(review, dict):
+        out.append(f"{ctx}: rotoscope asset status 'ready' requires rotoscope.review")
+        return out
+
+    policy = review.get("human_review_policy", "required")
+    auto_gates = ("temporal_consistency", "silhouette_readability", "anti_ai_look")
+    for gate in auto_gates:
+        if review.get(gate) != "pass":
+            out.append(f"{ctx}: rotoscope asset status 'ready' requires review.{gate} 'pass'")
+
+    if policy == "waived":
+        if not _is_non_empty_str(review.get("waiver_ref")):
+            out.append(f"{ctx}: rotoscope asset status 'ready' with waived human review requires waiver_ref")
+    elif policy == "required":
+        for hg in ("human_keyframe_pass", "final_human_pass"):
+            if review.get(hg) != "pass":
+                out.append(f"{ctx}: rotoscope asset status 'ready' requires review.{hg} 'pass' when human_review_policy is 'required'")
+    elif policy == "sampled":
+        if review.get("human_keyframe_pass") not in ("pass", "waived") or review.get("final_human_pass") not in (
+            "pass",
+            "waived",
+        ):
+            out.append(
+                f"{ctx}: rotoscope asset status 'ready' with sampled policy requires human passes 'pass' or 'waived'"
+            )
+
+    return out
+
+
 def validate_asset_manifest_dict(
     raw: Any,
     *,
@@ -758,12 +1070,18 @@ def validate_asset_manifest_dict(
                 if not isinstance(lv, list) or any(not _is_non_empty_str(x) for x in lv):
                     errors.append(f"{ctx}.{list_str_key} must be a list of non-empty strings")
 
+        if "rotoscope" in entry:
+            rs = entry["rotoscope"]
+            _validate_rotoscope_block(rs, ctx, errors)
+
         # Completeness warnings (non-blocking nudges)
         if entry.get("status") == "ready":
             if not entry.get("repo_paths"):
                 warnings.append(f"{ctx} ({aid}): status is 'ready' but repo_paths is empty")
             if entry.get("provenance") is None:
                 warnings.append(f"{ctx} ({aid}): status is 'ready' but provenance is null")
+            if isinstance(entry.get("rotoscope"), dict):
+                errors.extend(_rotoscope_ready_errors(ctx, entry["rotoscope"]))
 
     return errors, warnings
 

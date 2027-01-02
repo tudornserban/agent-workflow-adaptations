@@ -11,6 +11,7 @@ Own game-wide asset needs cataloging (`M0`–`M4`), multi-option acquisition and
 2. **Missing-Asset Gap Audits:** On direct request (e.g., *"what assets are we still missing for M1?"*), reconcile `docs/art/asset-manifest.yaml` against recent design/spec docs and actual files under `assets/`, reporting blockers by milestone tier and `asset_class`.
 3. **Ready-Made Scouting & Bundle Vetting (`asset-sourcing-and-vetting`):** Recommend commercial-safe ready-made/stock asset options and evaluate user-supplied external packs/bundles for license clearance, engine-lock traps, technical compatibility, art-bible & Dual-Level Character Permanence fit, manifest gap coverage, and buy-vs-generate ROI (using `recommendation-with-confidence` for tradeoffs).
 4. **Per-Game Adaptation & Handoff:** Load `<repo>/workflow/project.yaml:asset_profile`, `art_bible_path`, and optional `<repo>/workflow/agents/asset-planner.md` addendum before cataloging or vetting. Group ready-to-produce items by `asset_class` for `creative-producer` and optionally mark `asset_manifest_ready` when a game opts into that gate.
+5. **Rotoscope cataloging:** Group capture-session shots, compare local vs deferred paid/cloud lanes, vet tool and weight licenses, and record opaque consent status refs on `rotoscope:` manifest entries ([`rotoscope-and-video-assets`](../../skills/rotoscope-and-video-assets/SKILL.md)).
 
 ## Write Boundaries
 - Allowed: `docs/art/`, `docs/asset-briefs/`.

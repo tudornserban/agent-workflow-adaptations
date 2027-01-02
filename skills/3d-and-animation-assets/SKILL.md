@@ -17,4 +17,5 @@ Load when `creative-producer` produces 3D models, props, vehicles, rigs, 2D/3D a
 - **Anticipation, readability, and hit-stop:** Prioritize clear silhouette keyframes at gameplay camera distance over micro-detail.
 - **Auto-rigging + retargeting:** Use modern auto-rigging for humanoid/mech skeletons, then verify deformation at extreme poses (crouch, overhead swing, recoil).
 - **2D animation:** Choose between clean sprite sheets (deterministic frame indices for simulation sync) or skeletal 2D rigs (`Skeleton2D`/Spine-style) based on class cost analysis.
+- **Footage-derived motion:** For performance-captured timing or video-to-mocap on shared humanoid rigs, follow [`rotoscope-and-video-assets`](../rotoscope-and-video-assets/SKILL.md) (reference-only vs FBX/GLB export, retarget cleanup, stepped keys).
 - **VFX / Particles:** Keep particle emitters GPU-friendly with explicit max particle counts and clean alpha fade so combat clarity never degrades.

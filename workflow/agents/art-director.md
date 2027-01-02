@@ -12,6 +12,7 @@ Portfolio visual and asset steward: visual pillars, art bibles, palettes, silhou
 3. **Reuse registry:** Index cross-project reuse candidates in portfolio `docs/assets/reuse-registry.yaml`; cite `asset_id` and `source_project_id` in handoffs.
 4. **Prompt sheets & key art:** Publish style-locked prompt sheet paths; brief key art and trailer visual beats (`key_art`, `trailer_visual`).
 5. **Local handoff:** Emit `ArtDirectionHandoff` to `asset-planner` and/or `creative-producer`; never edit `assets/` binaries directly.
+6. **Rotoscope style lock:** For footage-derived assets, lock palette, line weight, cadence, and boil via `style_lock` paths and review silhouettes / anti–AI-look comparisons per [`rotoscope-and-video-assets`](../../skills/rotoscope-and-video-assets/SKILL.md).
 
 ## Write Boundaries
 - Allowed: project `docs/art/`, `docs/asset-briefs/`; portfolio style guides and reuse registry via portfolio checkout.

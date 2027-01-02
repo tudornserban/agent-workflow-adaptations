@@ -21,5 +21,5 @@ Select the cheapest pattern that hits the emotional beat:
 - **Pattern C — Comic / Graphic Novel Panels:** Sequential panel reveals with ink wipes and SFX punch-ins.
 - **Pattern D — Motion-Rigged Dialogue Portraits:** Expressive portrait swaps + subtle breathing/blink rigs over UI dialogue boxes.
 - **Pattern E — In-Engine Sprite / Camera Choreo:** Real gameplay actors scripted on deterministic timelines (zero video bloat).
-- **Pattern F — Hybrid Video-to-Stylised:** Short image-to-video clips (e.g., Wan/Veo-class models) posterized/style-transferred to match the game's art bible.
+- **Pattern F — Hybrid Video-to-Stylised:** Short clips from image-to-video models **or live-action footage** (reference, mocap, traced/propagated 2D) posterized/style-transferred to match the art bible; consent, cloud gates, and rotoscope manifest fields live in [`rotoscope-and-video-assets`](../rotoscope-and-video-assets/SKILL.md).
 - **Pattern G — Full Animated Sequence:** Reserved for key trailers or milestone beats where class cost analysis justifies the budget.

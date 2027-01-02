@@ -42,6 +42,11 @@ skills:
     tier_min: T1
     consumers: ["creative-producer"]
     triggers: ["SFX", "music stems", "voice", "cutscene patterns A-G", "video"]
+  - id: rotoscope-and-video-assets
+    path: "skills/rotoscope-and-video-assets/SKILL.md"
+    tier_min: T1
+    consumers: ["creative-producer", "asset-planner", "art-director"]
+    triggers: ["rotoscoping", "video reference", "video-to-mocap", "video stylization", "line boil"]
   - id: knowledge-base-management
     path: "skills/knowledge-base-management/SKILL.md"
     tier_min: T2

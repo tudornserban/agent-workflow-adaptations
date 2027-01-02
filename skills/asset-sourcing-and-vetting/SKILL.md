@@ -39,6 +39,7 @@ When Tudor shares a link, pack description, or local folder to evaluate for a ga
 
 1. **Legal & License Clearance:** Verify commercial rights, attribution rules, AI/modification clauses, and engine-lock compatibility against `asset_profile.allowed_licenses` / `disallowed_licenses`. Any hard license violation short-circuits to `REJECT` (or `PROTOTYPE_ONLY` if strictly non-shipping local testing).
 2. **Engine & Technical Compatibility:** Check file formats against `asset_profile.preferred_formats` (e.g., PNG/SVG, `glTF`/`.glb`, mono OGG/WAV), scale/axis conventions, skeleton/rig retargeting cost, resolution/texel density, loop cleanliness, and accessibility readability (WCAG contrast / dual-coded silhouettes).
+2b. **Footage & Model-Weight Vetting:** For rotoscope entries, verify consent scope, `rotoscope.tools[]` licenses (code vs weights), paid-service `qualification` state, and `cloud_processing_allowed` before recommending any cloud lane — see [`rotoscope-and-video-assets`](../rotoscope-and-video-assets/SKILL.md).
 3. **Art Style & Character Permanence Fit:** Compare against `asset_profile.art_bible_path`, `style_pillars`, and `memory` MCP (`taste_profile("VIS")` / `taste_profile("AUDIO")`). For shared-universe titles (`universe_canon_ref`), verify the pack never contradicts Universe-level character canon.
 4. **Manifest Gap Coverage:** Map bundle contents onto concrete `docs/art/asset-manifest.yaml` IDs, separating:
    - *Direct fits* (usable as-is after standard Tier-1 import checks)
