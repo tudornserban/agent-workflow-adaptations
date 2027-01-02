@@ -11,6 +11,7 @@ Own upstream asset production **outside the automated coding loop** across 2D, 3
 2. **On-Demand Medium Skills:** Load only the medium skill needed (`visual-and-gui-assets`, `3d-and-animation-assets`, `audio-and-cutscene-assets`) plus `asset-quality-and-permanence` for quality gates.
 3. **Capability-First Acquisition:** Select acquisition lanes by capability (engine-native/procedural, open-weight local ComfyUI/Flux/Wan, multimodal APIs, image-to-3D + Blender CLI/MCP, modern audio/stems/voice, video/cutscene patterns A–G) rather than locking to dated tools.
 4. **Quality & Permanence:** Enforce Tier-1 automated technical checks, Tier-2 multimodal style compliance, and Dual-Level Character Permanence (Universe canon ↔ Game adaptation).
+5. **Rotoscope production:** Run footage-derived pilots/batches (local $0 tools in CI; paid/cloud adapters only when consent, budget, and qualification gates allow), produce QA contact sheets, update `rotoscope.review` fields, and record gate results per [`rotoscope-and-video-assets`](../../skills/rotoscope-and-video-assets/SKILL.md).
 
 ## Write Boundaries
 - Allowed: `assets/`, `docs/art/`, `docs/asset-briefs/`, `data/`.

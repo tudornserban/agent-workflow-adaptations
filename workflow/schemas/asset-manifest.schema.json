@@ -56,6 +56,187 @@
         "human_outsource"
       ]
     },
+    "rotoscope_capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture_id", "source_type", "sha256", "private_storage_ref", "fps"],
+      "properties": {
+        "capture_id": { "type": "string", "minLength": 1 },
+        "source_type": {
+          "type": "string",
+          "enum": ["self_filmed", "third_party_filmed", "licensed_stock", "engine_render"]
+        },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "private_storage_ref": { "type": "string", "minLength": 1 },
+        "fps": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "rotoscope_tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "license", "service"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "license": { "type": "string", "minLength": 1 },
+        "weights_sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+        "service": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tier", "qualification"],
+          "properties": {
+            "tier": { "type": "string", "enum": ["local", "paid"] },
+            "qualification": {
+              "type": "string",
+              "enum": ["qualified", "untested", "rejected"]
+            }
+          }
+        }
+      }
+    },
+    "rotoscope_likeness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "consent_status",
+        "recognizable",
+        "cloud_processing_allowed",
+        "opt_ins"
+      ],
+      "properties": {
+        "consent_status": {
+          "type": "string",
+          "enum": ["not_required", "pending", "cleared", "withdrawn"]
+        },
+        "consent_ref": { "type": ["string", "null"], "minLength": 1 },
+        "subject_is_minor": { "type": "boolean", "default": false },
+        "guardian_consent_ref": { "type": ["string", "null"], "minLength": 1 },
+        "recognizable": { "type": "boolean" },
+        "cloud_processing_allowed": { "type": "boolean" },
+        "opt_ins": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commercial_game",
+            "trailers",
+            "cross_project_reuse",
+            "cloud_processing",
+            "model_training"
+          ],
+          "properties": {
+            "commercial_game": { "type": "boolean" },
+            "trailers": { "type": "boolean" },
+            "cross_project_reuse": { "type": "boolean" },
+            "cloud_processing": { "type": "boolean" },
+            "model_training": { "type": "boolean" }
+          }
+        }
+      },
+      "if": {
+        "properties": { "subject_is_minor": { "const": true } },
+        "required": ["subject_is_minor"]
+      },
+      "then": {
+        "required": ["guardian_consent_ref"],
+        "properties": {
+          "guardian_consent_ref": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rotoscope_style_lock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["art_bible_path", "art_bible_commit", "palette_ref", "target_fps"],
+      "properties": {
+        "art_bible_path": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "art_bible_commit": { "type": "string", "minLength": 7 },
+        "palette_ref": { "$ref": "common.schema.json#/$defs/repo_path" },
+        "target_fps": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "rotoscope_review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["human_review_policy"],
+      "properties": {
+        "human_review_policy": {
+          "type": "string",
+          "enum": ["required", "sampled", "waived"]
+        },
+        "waiver_ref": { "type": ["string", "null"], "minLength": 1 },
+        "human_keyframe_pass": {
+          "type": "string",
+          "enum": ["pending", "pass", "fail", "waived"]
+        },
+        "final_human_pass": {
+          "type": "string",
+          "enum": ["pending", "pass", "fail", "waived"]
+        },
+        "temporal_consistency": {
+          "type": "string",
+          "enum": ["pending", "pass", "fail"]
+        },
+        "silhouette_readability": {
+          "type": "string",
+          "enum": ["pending", "pass", "fail"]
+        },
+        "anti_ai_look": {
+          "type": "string",
+          "enum": ["pending", "pass", "fail"]
+        }
+      },
+      "if": {
+        "properties": { "human_review_policy": { "const": "waived" } },
+        "required": ["human_review_policy"]
+      },
+      "then": {
+        "required": ["waiver_ref"],
+        "properties": {
+          "waiver_ref": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rotoscope_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "captures",
+        "likeness",
+        "style_lock",
+        "tools",
+        "generative_ai_used",
+        "review"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "reference_only",
+            "video_to_mocap",
+            "traced_2d",
+            "propagated_2d",
+            "generative_video",
+            "engine_render",
+            "fully_automated_2d"
+          ]
+        },
+        "captures": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rotoscope_capture" }
+        },
+        "likeness": { "$ref": "#/$defs/rotoscope_likeness" },
+        "style_lock": { "$ref": "#/$defs/rotoscope_style_lock" },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/rotoscope_tool" }
+        },
+        "generative_ai_used": { "type": "boolean" },
+        "review": { "$ref": "#/$defs/rotoscope_review" }
+      }
+    },
     "generation_option": {
       "type": "object",
       "additionalProperties": false,
@@ -198,7 +379,8 @@
           ]
         },
         "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-        "feature_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "feature_refs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "rotoscope": { "$ref": "#/$defs/rotoscope_block" }
       }
     }
   },

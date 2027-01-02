@@ -261,6 +261,235 @@ assets:
         self.assertTrue(any(".consistency_risk" in e for e in errs), errs)
         self.assertTrue(any(".fit_verdict" in e for e in errs), errs)
 
+    def test_rotoscope_in_production_example_passes(self) -> None:
+        doc = _minimal_manifest(
+            assets=[
+                {
+                    "id": "demo-game:animation:carry",
+                    "name": "Carry",
+                    "asset_class": "rotoscope_motion",
+                    "medium": "animation",
+                    "milestone_tier": "M1",
+                    "status": "in_production",
+                    "summary": "Filmed carry cycle.",
+                    "tier0_fallback": "Hand-keyed placeholder",
+                    "tags": ["rotoscope"],
+                    "rotoscope": {
+                        "mode": "video_to_mocap",
+                        "captures": [
+                            {
+                                "capture_id": "cap-1",
+                                "source_type": "self_filmed",
+                                "sha256": "b" * 64,
+                                "private_storage_ref": "capture-store:cap-1",
+                                "fps": 60,
+                            }
+                        ],
+                        "likeness": {
+                            "consent_status": "pending",
+                            "consent_ref": "consent-1",
+                            "subject_is_minor": False,
+                            "guardian_consent_ref": None,
+                            "recognizable": False,
+                            "cloud_processing_allowed": False,
+                            "opt_ins": {
+                                "commercial_game": True,
+                                "trailers": False,
+                                "cross_project_reuse": False,
+                                "cloud_processing": False,
+                                "model_training": False,
+                            },
+                        },
+                        "style_lock": {
+                            "art_bible_path": "docs/art/art-bible.md",
+                            "art_bible_commit": "abc1234",
+                            "palette_ref": "docs/art/rotoscope-profile.json",
+                            "target_fps": 12,
+                        },
+                        "tools": [
+                            {
+                                "name": "mediapipe",
+                                "version": "0.10.0",
+                                "license": "Apache-2.0",
+                                "weights_sha256": None,
+                                "service": {"tier": "local", "qualification": "qualified"},
+                            }
+                        ],
+                        "generative_ai_used": False,
+                        "review": {
+                            "human_review_policy": "required",
+                            "waiver_ref": None,
+                            "human_keyframe_pass": "pending",
+                            "final_human_pass": "pending",
+                            "temporal_consistency": "pending",
+                            "silhouette_readability": "pending",
+                            "anti_ai_look": "pending",
+                        },
+                    },
+                }
+            ]
+        )
+        errs, warns = validate_asset_manifest_dict(doc, expected_project_id="demo-game")
+        self.assertEqual(errs, [], errs)
+
+    def test_ready_rotoscope_requires_consent_style_lock_and_review(self) -> None:
+        base_rs = {
+            "mode": "traced_2d",
+            "captures": [
+                {
+                    "capture_id": "cap-1",
+                    "source_type": "self_filmed",
+                    "sha256": "c" * 64,
+                    "private_storage_ref": "capture-store:cap-1",
+                    "fps": 60,
+                }
+            ],
+            "likeness": {
+                "consent_status": "cleared",
+                "consent_ref": "consent-1",
+                "subject_is_minor": False,
+                "guardian_consent_ref": None,
+                "recognizable": False,
+                "cloud_processing_allowed": False,
+                "opt_ins": {
+                    "commercial_game": True,
+                    "trailers": False,
+                    "cross_project_reuse": False,
+                    "cloud_processing": False,
+                    "model_training": False,
+                },
+            },
+            "style_lock": {
+                "art_bible_path": "docs/art/art-bible.md",
+                "art_bible_commit": "abc1234",
+                "palette_ref": "docs/art/rotoscope-profile.json",
+                "target_fps": 12,
+            },
+            "tools": [
+                {
+                    "name": "opencv",
+                    "version": "4.10.0",
+                    "license": "Apache-2.0",
+                    "service": {"tier": "local", "qualification": "qualified"},
+                }
+            ],
+            "generative_ai_used": False,
+            "review": {
+                "human_review_policy": "required",
+                "human_keyframe_pass": "pending",
+                "final_human_pass": "pending",
+                "temporal_consistency": "pass",
+                "silhouette_readability": "pass",
+                "anti_ai_look": "pass",
+            },
+        }
+        entry = {
+            "id": "demo-game:cutscene:council-vignette",
+            "name": "Council Vignette",
+            "asset_class": "rotoscope_vignettes",
+            "medium": "cutscene",
+            "milestone_tier": "M2",
+            "status": "ready",
+            "summary": "Short traced vignette.",
+            "tier0_fallback": "Comic panel stills",
+            "rotoscope": base_rs,
+        }
+        errs, _ = validate_asset_manifest_dict(
+            _minimal_manifest(assets=[entry]), expected_project_id="demo-game"
+        )
+        self.assertTrue(any("human_keyframe_pass" in e for e in errs), errs)
+
+        ready_rs = dict(base_rs)
+        ready_rs["review"] = {
+            "human_review_policy": "required",
+            "human_keyframe_pass": "pass",
+            "final_human_pass": "pass",
+            "temporal_consistency": "pass",
+            "silhouette_readability": "pass",
+            "anti_ai_look": "pass",
+        }
+        entry["rotoscope"] = ready_rs
+        errs_ok, _ = validate_asset_manifest_dict(
+            _minimal_manifest(assets=[entry]), expected_project_id="demo-game"
+        )
+        self.assertEqual(errs_ok, [], errs_ok)
+
+        waived_rs = dict(ready_rs)
+        waived_rs["review"] = {
+            "human_review_policy": "waived",
+            "waiver_ref": "waiver-rotoscope-001",
+            "human_keyframe_pass": "waived",
+            "final_human_pass": "waived",
+            "temporal_consistency": "pass",
+            "silhouette_readability": "pass",
+            "anti_ai_look": "pass",
+        }
+        entry["rotoscope"] = waived_rs
+        errs_waived, _ = validate_asset_manifest_dict(
+            _minimal_manifest(assets=[entry]), expected_project_id="demo-game"
+        )
+        self.assertEqual(errs_waived, [], errs_waived)
+
+    def test_paid_rotoscope_tool_requires_cloud_opt_in(self) -> None:
+        doc = _minimal_manifest(
+            assets=[
+                {
+                    "id": "demo-game:animation:paid-mocap",
+                    "name": "Paid Mocap Trial",
+                    "asset_class": "rotoscope_motion",
+                    "medium": "animation",
+                    "milestone_tier": "M1",
+                    "status": "in_production",
+                    "summary": "Declared paid adapter only.",
+                    "tier0_fallback": "Reference timing",
+                    "rotoscope": {
+                        "mode": "video_to_mocap",
+                        "captures": [
+                            {
+                                "capture_id": "cap-1",
+                                "source_type": "self_filmed",
+                                "sha256": "d" * 64,
+                                "private_storage_ref": "capture-store:cap-1",
+                                "fps": 60,
+                            }
+                        ],
+                        "likeness": {
+                            "consent_status": "pending",
+                            "consent_ref": "consent-1",
+                            "recognizable": False,
+                            "cloud_processing_allowed": False,
+                            "opt_ins": {
+                                "commercial_game": True,
+                                "trailers": False,
+                                "cross_project_reuse": False,
+                                "cloud_processing": False,
+                                "model_training": False,
+                            },
+                        },
+                        "style_lock": {
+                            "art_bible_path": "docs/art/art-bible.md",
+                            "art_bible_commit": "abc1234",
+                            "palette_ref": "docs/art/rotoscope-profile.json",
+                            "target_fps": 12,
+                        },
+                        "tools": [
+                            {
+                                "name": "rokoko-vision",
+                                "version": "untested",
+                                "license": "unverified",
+                                "service": {"tier": "paid", "qualification": "untested"},
+                            }
+                        ],
+                        "generative_ai_used": False,
+                        "review": {"human_review_policy": "required"},
+                    },
+                }
+            ]
+        )
+        errs, _ = validate_asset_manifest_dict(doc, expected_project_id="demo-game")
+        self.assertTrue(any("cloud_processing_allowed" in e for e in errs), errs)
+        self.assertTrue(any("opt_ins.cloud_processing" in e for e in errs), errs)
+
     def test_rejects_null_characteristics_and_style_and_symlink_escape(self) -> None:
         doc = _minimal_manifest(
             assets=[

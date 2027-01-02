@@ -31,6 +31,7 @@ ENGINEERING LOOP (6+2 FSM: coordinator -> planner -> implementer -> reviewer)
     - [`visual-and-gui-assets`](skills/visual-and-gui-assets/SKILL.md)
     - [`3d-and-animation-assets`](skills/3d-and-animation-assets/SKILL.md)
     - [`audio-and-cutscene-assets`](skills/audio-and-cutscene-assets/SKILL.md)
+  - [`rotoscope-and-video-assets`](skills/rotoscope-and-video-assets/SKILL.md) when footage, video reference, mocap, or rotoscoped plates are in scope
 - **Fast-path shortcut:** Single small assets (e.g., 1 icon, 1 SFX, 1 UI patch) may combine Brief + Class Plan into a single short note while still passing Tier-1 technical checks and Tier-2 style checks.
 
 ### Standard Milestone Tiers (`M0`–`M4`)
@@ -70,6 +71,7 @@ Choose acquisition by **capability lane**, not vendor lock-in. Tools listed belo
 | **Image-to-3D + Automated Cleanup** | Props, vehicles, modular environments, rigged characters | Modern image-to-3D generators + auto-rigging + Blender CLI / MCP retopology & UV bake |
 | **Modern Audio, Stems & Expressive Voice** | Looping BGM stems, procedural/layered SFX, expressive dialogue | Stem-aware music generators, foley/SFX models, expressive TTS + DAW/FFmpeg loudness normalization |
 | **Stylised 2D Cutscenes (Patterns A–G) & Video** | Narrative beats, trailers, animated splash screens | Patterns A–G (Ken Burns, parallax layers, comic panels, motion-rigged portraits, animated sprites, hybrid video-to-stylised) + modern image-to-video (e.g. Wan/Veo-class) |
+| **Footage & Rotoscoping** | Performance reference, video-to-mocap, traced/propagated 2D, short vignettes, motion portraits | Local FFmpeg/OpenCV/MediaPipe/SAM-class pipelines; Blender Grease Pencil; optional paid mocap/cloud stylisation (**infrastructure only** — gated by consent, budget, `cloud_processing_allowed`, and `qualification: untested` until benchmarked; no silent cloud fallback) — see [`rotoscope-and-video-assets`](skills/rotoscope-and-video-assets/SKILL.md) |
 
 ## 5. Core Quality Pillars
 
@@ -80,3 +82,24 @@ Choose acquisition by **capability lane**, not vendor lock-in. Tools listed belo
    - **Universe Level (Shared Canon):** Immutable visual/silhouette/palette anchors for shared-universe characters (e.g., *Zodiac Military* across `ZodiacWars` & `AscendantExpanse`).
    - **Game Level (Local Adaptation):** Resolution, perspective, shader, and rig adaptations specific to one title's engine without breaking Universe anchors.
 5. **Personal Memory (`memory` MCP):** Query `taste_profile("VIS")` / `taste_profile("AUDIO")` and `memory_search` before locking art/audio direction; record durable aesthetic decisions via `memory_propose`.
+
+## 6. Rotoscoping and Footage-Derived Assets
+
+Footage-derived work stays **outside the coding loop**, uses the same Tier-0 / Tier-1 / Tier-2 pillars, and records state in optional `rotoscope:` blocks on manifest entries (`workflow/schemas/asset-manifest.schema.json`). Examples stay generic (`sample-game`); no consumer-specific recipes in this repo.
+
+### Pilot → Approval Sequence
+1. **`asset-planner`:** Catalog needs, group a capture session (shot list template), compare at least two acquisition lanes (local $0 vs deferred paid/cloud), define Tier-0 fallbacks, and record opaque consent ID references only.
+2. **`art-director`:** Lock palette, line weight, cadence, and boil via `style_lock` paths/commits; review silhouettes and anti–AI-look comparisons; emit `ArtDirectionHandoff` (`style_lock`, `silhouette`) — schemas unchanged.
+3. **Capture & intake:** Hash takes, strip location metadata from working copies, block cloud upload unless consent and `cloud_processing_allowed` allow it.
+4. **`creative-producer` pilot (1–3 assets):** Run local deterministic stages first; optional generative/propagation stages only after human keyframe approval unless `human_review_policy` is explicitly `waived` (with `waiver_ref`). Paid adapters (Rokoko Vision, Move AI, DeepMotion, EbSynth Pro/Studio, paid cloud editors) may be declared with `service.tier: paid` and `qualification: untested` but are **not** exercised by workflow tests (stdlib $0 paths only).
+5. **Gates:** Rights/consent, temporal consistency, technical, silhouette readability, anti–AI look, and permanence — see [`rotoscope-and-video-assets`](skills/rotoscope-and-video-assets/SKILL.md). Automated gates always run; human keyframe/final passes are **required by default** (`review.human_review_policy: required`).
+6. **Delivery:** Update `status`, `repo_paths`, `provenance`, and rotoscope `review` fields; store gate records under `assets/` per creative-producer delivery practice.
+
+### Fully Automated Exception
+Some projects may waive human redraw passes for specific assets (`mode: fully_automated_2d`, `human_review_policy: waived`, recorded `waiver_ref`). Tier-1 rights/technical and Tier-2 automated style checks still apply; this path must never be the silent default.
+
+### Consent & Minors
+Anyone willing may be filmed. Minors require `subject_is_minor: true` and `guardian_consent_ref`. Separate opt-ins cover commercial use, trailers, cross-project reuse, cloud processing, and model training. Only opaque consent IDs belong in Git.
+
+### Consumer Rollout
+After pulling workflow updates, refresh `docs/art/asset-manifest.yaml` validation with `python3 scripts/workflow.py check-project`. See [`docs/migrations/asset-manifest-v1-rotoscope.md`](docs/migrations/asset-manifest-v1-rotoscope.md).

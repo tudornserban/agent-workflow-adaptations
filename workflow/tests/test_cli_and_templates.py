@@ -146,8 +146,15 @@ knowledge_index:
             self.assertEqual(parsed["git"]["mr_mode"], "gh_cli", f"{kind} template must default to gh_cli")
 
         migrations_dir = WORKFLOW_ROOT / "docs" / "migrations"
-        migration_files = sorted(p for p in migrations_dir.glob("*.md") if p.name != "README.md")
+        workflow_only_migrations = frozenset({"asset-manifest-v1-rotoscope.md"})
+        migration_files = sorted(
+            p
+            for p in migrations_dir.glob("*.md")
+            if p.name != "README.md" and p.name not in workflow_only_migrations
+        )
         self.assertEqual(len(migration_files), 10)
+        rotoscope_note = migrations_dir / "asset-manifest-v1-rotoscope.md"
+        self.assertTrue(rotoscope_note.is_file(), "workflow-only rotoscope schema note must exist")
         for mf in migration_files:
             text = mf.read_text(encoding="utf-8")
             match = re.search(r"```yaml\n(.*?)\n```", text, flags=re.DOTALL)

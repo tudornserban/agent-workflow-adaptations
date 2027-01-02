@@ -13,6 +13,7 @@ Run on every Pilot (mandatory) and Batch delivery before `creative-producer` mar
 - **3D / Animation:** Polycount within LOD budget, clean non-manifold/normal check, consistent scale & +Z/+Y engine forward axis, UV unwrap without unintended overlaps, clean skeletal weights & root motion.
 - **Audio:** Clean loop points (zero clicks/pops), target loudness (`-14` to `-16 LUFS` BGM, `-1 dBTP` true-peak ceiling), mono for 3D positional SFX, stereo for BGM/UI.
 - **Provenance:** Recorded source/license/generation method; zero uncleared third-party IP.
+- **Rotoscope (when `rotoscope:` present):** Consent cleared for declared uses; temporal consistency flags resolved; silhouette and anti–AI-look Tier-2 checks per [`rotoscope-and-video-assets`](../rotoscope-and-video-assets/SKILL.md); human passes per `review.human_review_policy` unless an explicit waiver is recorded.
 
 ## Tier-2 Style Compliance (Multimodal Inspection + Human Pilot)
 1. Inspect pilot renders alongside the title's style bible and palette swatches using a multimodal LLM to catch palette drift, line-weight mismatch, lighting inconsistency, and unreadable silhouettes at gameplay zoom.

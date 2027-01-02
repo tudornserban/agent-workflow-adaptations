@@ -9,6 +9,12 @@ GitHub (`https://github.com/tudornserban/agent-workflow-adaptations.git`) is the
 - **Lockfile bootstrap option:** Copy `workflow/templates/workflow_run.py` to `scripts/workflow.py`, add `workflow/workflow.lock.json` pointing to `https://github.com/tudornserban/agent-workflow-adaptations.git`, and run `python3 scripts/workflow.py --bootstrap check-project`.
 - **Umbrella `Separate/` workspace:** Works automatically with zero extra setup via `../../AgentWorkflowAdaptations` (games) or `../AgentWorkflowAdaptations` (`CoreEngine`).
 
+## Workflow-Only Schema Notes (Not Per-Game Rollouts)
+
+| Note | Purpose |
+|------|---------|
+| [`asset-manifest-v1-rotoscope.md`](asset-manifest-v1-rotoscope.md) | Optional `rotoscope` block on asset manifest entries (`schema_version` stays 1). |
+
 ## Recommended Rollout Order
 
 | Order | Repository | Current Gen | Migration Mode | Guide |

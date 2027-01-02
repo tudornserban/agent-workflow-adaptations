@@ -99,3 +99,85 @@ assets:
     provenance: null
     tags: ["ui", "feedback", "audio"]
     feature_refs: ["docs/design/ui-flow.md"]
+
+  - id: "sample-game:animation:worker-carry"
+    name: "Worker Carry Cycle"
+    asset_class: "rotoscope_motion"
+    medium: "animation"
+    milestone_tier: "M1"
+    status: "in_production"
+    quantity: 1
+    summary: "Stepped carry cycle derived from a filmed performance; local pose extraction and Blender retarget on the shared humanoid rig."
+    characteristics:
+      format: "FBX animation clip + JSON sidecar"
+      dimensions_or_budget: "12 fps stepped keys, 24 frames loop"
+      engine_notes: "UE5 IK Retargeter or Godot GLB import; verify axis in-engine"
+      loop_or_rig: "Looping carry on shared humanoid skeleton"
+    style:
+      palette_mood: "Locked ink-and-wash palette from art bible"
+      style_tags: ["rotoscope", "stepped", "readable-silhouette"]
+      reference_paths: ["docs/art/art-bible.md"]
+      permanence_scope: "game"
+      permanence_ref: null
+    tier0_fallback: "Hand-keyed placeholder carry cycle on the shared rig"
+    generation_options:
+      - lane: "hybrid_3d_cleanup"
+        feasibility: "high"
+        estimated_cost_usd: "$0 (local MediaPipe-class pose + Blender)"
+        estimated_effort: "2-4h"
+        consistency_risk: "medium"
+        notes: "Paid mocap SaaS optional later with consent and qualification untested."
+      - lane: "human_outsource"
+        feasibility: "medium"
+        estimated_cost_usd: "unverified"
+        estimated_effort: "4-8h"
+        consistency_risk: "low"
+        notes: "Manual keying from reference only."
+    selected_lane: "hybrid_3d_cleanup"
+    repo_paths: []
+    provenance: null
+    tags: ["rotoscope", "gameplay", "character"]
+    feature_refs: ["docs/design/core-loop.md"]
+    rotoscope:
+      mode: "video_to_mocap"
+      captures:
+        - capture_id: "cap-0001"
+          source_type: "self_filmed"
+          sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          private_storage_ref: "capture-store:cap-0001"
+          fps: 60
+      likeness:
+        consent_status: "pending"
+        consent_ref: "consent-0001"
+        subject_is_minor: false
+        guardian_consent_ref: null
+        recognizable: false
+        cloud_processing_allowed: false
+        opt_ins:
+          commercial_game: true
+          trailers: false
+          cross_project_reuse: false
+          cloud_processing: false
+          model_training: false
+      style_lock:
+        art_bible_path: "docs/art/art-bible.md"
+        art_bible_commit: "0000000000000000000000000000000000000000"
+        palette_ref: "docs/art/rotoscope-profile.json"
+        target_fps: 12
+      tools:
+        - name: "mediapipe"
+          version: "0.10.0"
+          license: "Apache-2.0"
+          weights_sha256: null
+          service:
+            tier: "local"
+            qualification: "qualified"
+      generative_ai_used: false
+      review:
+        human_review_policy: "required"
+        waiver_ref: null
+        human_keyframe_pass: "pending"
+        final_human_pass: "pending"
+        temporal_consistency: "pending"
+        silhouette_readability: "pending"
+        anti_ai_look: "pending"
